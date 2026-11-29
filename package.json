@@ -1,0 +1,8 @@
+{
+  "name": "binhphan.github.io",
+  "private": true,
+  "scripts": {
+    "dev": "python -m http.server --bind 127.0.0.1 8000",
+    "build:blog": "python tools/blog/build.py"
+  }
+}

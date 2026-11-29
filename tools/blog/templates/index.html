@@ -1,0 +1,39 @@
+    <main class="blog-main blog-index" id="blog-content" tabindex="-1">
+        <header class="blog-index-intro">
+            <h1 class="heading">Tech Blog</h1>
+        </header>
+
+        <div class="blog-catalog">
+            <div class="blog-search" id="blog-search" role="search" aria-label="Article search" hidden>
+                <div class="blog-search-heading">
+                    <label for="article-query">Search articles</label>
+                    <output id="article-count" for="article-query" aria-live="polite"></output>
+                </div>
+                <div class="blog-search-controls">
+                    <input id="article-query" type="search" placeholder="Try OpenCV, F1, or INT8" autocomplete="off">
+                    <button id="article-search-clear" type="button" hidden>Clear search</button>
+                </div>
+            </div>
+
+            <nav class="blog-topics" aria-labelledby="blog-topics-heading">
+                <h2 id="blog-topics-heading">Topics</h2>
+                <ul>
+$group_links
+                </ul>
+            </nav>
+
+            <div class="blog-listings">
+                <div class="blog-library">
+$groups
+                </div>
+                <p id="blog-no-results" class="blog-no-results" hidden>No articles match your search.</p>
+
+                <details class="blog-roadmap">
+                    <summary>Planned topics</summary>
+                    <div class="blog-roadmap-grid">
+$roadmap
+                    </div>
+                </details>
+            </div>
+        </div>
+    </main>

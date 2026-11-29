@@ -15,7 +15,7 @@ Trang web cá nhân của Phan Binh — sinh viên đại học tại Trường 
 - **Hồ sơ cá nhân**: Sinh viên đại học tại DUT, chuyên sâu về multimodal deep learning và computer vision
 - **Kinh nghiệm làm việc**: Từ các công ty công nghệ trong và ngoài nước, phòng thí nghiệm nghiên cứu
 - **Dự án nổi bật**: AI, Computer Vision, Embedded Systems
-- **Tech Blog**: Lộ trình học Computer Vision và Deep Learning từ cơ bản đến nâng cao
+- **Tech Blog** gồm các bài viết tiếng Anh về Computer Vision và Deep Learning, từ cơ bản đến nâng cao.
 
 ---
 
@@ -46,19 +46,37 @@ binhphan.github.io/
 
 ## URL và chạy local
 
-Chạy `python3 -m http.server 8000`, rồi mở `http://localhost:8000/`.
+Chạy các lệnh sau từ thư mục gốc của repo.
+
+```bash
+conda activate lumora
+npm run dev
+```
+
+Mở `http://127.0.0.1:8000/` hoặc truy cập thẳng Tech Blog tại `http://127.0.0.1:8000/blog/`.
+
 Menu sử dụng URL thư mục: `/`, `/projects/`, `/blog/` (không có `.html` hoặc `#projects`).
 Các đường dẫn tương đối cũng hoạt động dưới tiền tố repository trên GitHub Pages.
 Liên kết cũ `index.html#projects` và `blog.html` tự chuyển đến trang mới khi JavaScript được bật; `blog.html` có thêm chuyển hướng HTML dự phòng.
 
+## Biên tập Tech Blog
+
+Sửa bài trong `content/blog/`, dùng Markdown cho nội dung và LaTeX giữa dấu `$` hoặc `$$` cho công thức. Danh mục và mô tả bài nằm trong `content/blog/catalog.json`, còn bố cục dùng chung nằm trong `tools/blog/templates/`.
+
+Sau khi sửa, tạo lại HTML bằng các lệnh sau trong môi trường `lumora`.
+
+```bash
+python -m pip install -r tools/blog/requirements.txt
+npm run build:blog
+```
+
+Có thể xem HTML đã tạo bằng `npm run dev`. Khi push lên `main`, GitHub Actions tự tạo lại HTML từ nội dung nguồn trước khi triển khai.
+
 ## Triển khai
 
-Trang web sử dụng GitHub Pages để hosting. Để tự triển khai:
+Thiết lập GitHub Pages một lần trong **Settings → Pages → Build and deployment → Source** bằng cách chọn **GitHub Actions**.
 
-1. Fork repository này
-2. Vào **Settings → Pages**
-3. Chọn branch `main` và folder `/ (root)`
-4. Trang web sẽ tự động được publish tại `https://<username>.github.io/<repo-name>/`
+Workflow [Deploy GitHub Pages](.github/workflows/deploy-pages.yml) chạy khi push lên `main`. Nó cài thư viện từ `tools/blog/requirements.txt`, tạo HTML cho Tech Blog rồi triển khai trang tĩnh. Có thể chạy lại từ tab **Actions** bằng cách chọn nhánh `main`.
 
 ---
 

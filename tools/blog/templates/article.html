@@ -1,0 +1,29 @@
+    <main class="blog-main blog-article" id="blog-content" tabindex="-1">
+        <article aria-labelledby="article-title">
+            <header class="blog-article-header">
+                <nav class="blog-breadcrumb" aria-label="Breadcrumb">
+                    <a href="../">Tech Blog</a>
+                    <a href="../#$group_id">$group_title</a>
+                </nav>
+                <h1 class="heading" id="article-title">$title</h1>
+            </header>
+            <div class="blog-article-layout">
+                <aside class="blog-toc">
+                    <details open>
+                        <summary>Table of contents</summary>
+                        <nav aria-label="Table of contents">
+                            <ol>
+$toc
+                            </ol>
+                        </nav>
+                    </details>
+                </aside>
+                <div class="blog-reading">
+$body
+                </div>
+            </div>
+        </article>
+        <nav class="blog-article-nav" aria-label="Article navigation">
+$neighbors
+        </nav>
+    </main>

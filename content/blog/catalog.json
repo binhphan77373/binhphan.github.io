@@ -1,0 +1,113 @@
+[
+  {
+    "id": "computer-vision",
+    "title": "Computer Vision",
+    "description": "Read pixel arrays, verify channel order, and process images with OpenCV.",
+    "posts": [
+      {
+        "slug": "opencv",
+        "description": "Read an image with OpenCV, verify its shape and channel order, and save a grayscale preview with Python."
+      },
+      {
+        "slug": "image-processing",
+        "description": "Use Otsu thresholding, opening, and connected components to count dark objects on a light background."
+      }
+    ]
+  },
+  {
+    "id": "deep-learning",
+    "title": "Deep Learning Fundamentals",
+    "description": "Explore the field's milestones, tools, gradients, CNNs, and attention.",
+    "posts": [
+      {
+        "slug": "history",
+        "description": "Trace five milestones from LeNet to CLIP and examine the roles of architecture, data, and computing power."
+      },
+      {
+        "slug": "libraries",
+        "description": "Choose tools for data loading, training, experiment tracking, and inference."
+      },
+      {
+        "slug": "basics",
+        "description": "Follow an image batch through the forward pass, loss, backpropagation, and one PyTorch optimizer update."
+      },
+      {
+        "slug": "architectures",
+        "description": "Compare how CNNs, RNNs, Transformers, and ViTs process structured inputs and choose a baseline."
+      }
+    ]
+  },
+  {
+    "id": "fashion-mnist",
+    "title": "Training and Deployment",
+    "description": "Prepare data, train a CNN, inspect errors, and run the model with ONNX Runtime.",
+    "posts": [
+      {
+        "slug": "data-preparation",
+        "description": "Split Fashion-MNIST into training, validation, and test sets and build data loaders for a CNN."
+      },
+      {
+        "slug": "build-train-model",
+        "description": "Train a Fashion-MNIST CNN with PyTorch and choose a checkpoint using validation loss."
+      },
+      {
+        "slug": "evaluation-metrics",
+        "description": "Measure accuracy and macro-F1 on Fashion-MNIST, then use a confusion matrix to inspect mistakes."
+      },
+      {
+        "slug": "deploy-model",
+        "description": "Export the Fashion-MNIST CNN to ONNX and compare its ONNX Runtime logits with PyTorch."
+      }
+    ]
+  },
+  {
+    "id": "model-optimization",
+    "title": "Model Optimization",
+    "description": "Measure inference costs, then try distillation, INT8, pruning, tuning, and weight sharing.",
+    "posts": [
+      {
+        "slug": "model-optimization",
+        "description": "Measure latency, memory, and quality on the target device before choosing an optimization technique."
+      },
+      {
+        "slug": "knowledge-distillation",
+        "description": "Train a student on hard labels and soft teacher targets with a PyTorch loss example."
+      },
+      {
+        "slug": "quantization",
+        "description": "Apply INT8 quantization to the Fashion-MNIST CNN with ONNX Runtime and compare it against FP32."
+      },
+      {
+        "slug": "pruning-sparsity",
+        "description": "Create sparse weights with PyTorch and check when pruning reduces latency or storage."
+      },
+      {
+        "slug": "hyperparameter-tuning",
+        "description": "Run a random search over learning rate and weight decay, then compare trials on validation data."
+      },
+      {
+        "slug": "weight-sharing",
+        "description": "See how CNNs share filters and language models tie their input and output embedding weights."
+      }
+    ]
+  },
+  {
+    "id": "applied-ml",
+    "title": "Applied ML and Operations",
+    "description": "Adapt pretrained models, combine images and text, and track quality in production.",
+    "posts": [
+      {
+        "slug": "transfer-learning",
+        "description": "Train a pretrained ResNet-18 head on a small image dataset and decide when to fine-tune the backbone."
+      },
+      {
+        "slug": "multimodal",
+        "description": "Retrieve images with text embeddings and cosine similarity, then extend the baseline to video."
+      },
+      {
+        "slug": "ml-in-production",
+        "description": "Monitor prediction quality and latency after deployment and rehearse a camera-change incident."
+      }
+    ]
+  }
+]
