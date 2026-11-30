@@ -22,13 +22,24 @@ Suppose a class contains 100 images. The model finds 80 and incorrectly assigns 
 
 Choose metrics that reflect how the model will be used. In automated image review, higher precision reduces false flags. In a defect-screening system, recall for defects can matter more because missed defects proceed to the next stage. If you need a decision threshold, use the validation precision–recall curve to select it before running the test evaluation. [Precision–recall curve documentation](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.precision_recall_curve.html).
 
+### Account for prevalence when interpreting precision
+
+Suppose a binary defect detector has true-positive rate $\mathrm{TPR}$ and false-positive rate $\mathrm{FPR}$ at a fixed threshold. If $\pi$ is the fraction of actual defects, the probability that a flag is correct is
+
+$$
+\mathrm{Precision}=\frac{\pi\,\mathrm{TPR}}
+{\pi\,\mathrm{TPR}+(1-\pi)\,\mathrm{FPR}}
+$$
+
+With $\mathrm{TPR}=0.90$ and $\mathrm{FPR}=0.05$, precision is 66.7% when defects make up 10% of inputs. At 1% prevalence, it drops to about 15.4% if both rates stay the same. Per 10,000 items at the lower prevalence, that means 90 correct flags and 495 false flags. Use this calculation to interpret a benchmark whose class mix differs from deployment. Re-estimate both rates if the kinds of images also change. [Measuring class-level changes in production](../ml-in-production/).
+
 ## Evaluate the CNN on the test set
 
 Install `scikit-learn` with pip. Save the following as `evaluate.py` beside `data.py`, `train.py`, and `fashion-cnn.pt` from the [training tutorial](../build-train-model/).
 
 ```python
 import torch
-from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
 
 from data import make_loaders
 from train import make_model
@@ -44,13 +55,22 @@ with torch.inference_mode():
         truth.extend(labels.tolist())
         predictions.extend(model(images).argmax(dim=1).tolist())
 
-classes = list(range(10))
+class_names = test_loader.dataset.classes
+classes = list(range(len(class_names)))
 print("Accuracy:", accuracy_score(truth, predictions))
 print("Macro-F1:", f1_score(
     truth, predictions, labels=classes, average="macro", zero_division=0
 ))
-print(confusion_matrix(truth, predictions, labels=classes))
+matrix = confusion_matrix(truth, predictions, labels=classes)
+assert matrix.sum() == len(test_loader.dataset)
+print(matrix)
+print(classification_report(
+    truth, predictions, labels=classes, target_names=class_names,
+    digits=3, zero_division=0,
+))
 ```
+
+Run `python evaluate.py` to see accuracy, macro-F1, the count matrix, and a named report with support for each class. The numeric label indices and names come from the same dataset order, so the report labels each matrix row consistently. [Scikit-learn classification report](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.classification_report.html).
 
 ## Go from the matrix to individual errors
 
@@ -66,10 +86,12 @@ The matrix records 221 errors from `Shirt` to `T-shirt/top`, compared with 48 in
 
 ## Investigate a pair of classes
 
-1. Select an off-diagonal entry and save the indices of its images. Keep the test `DataLoader` order from the example.
+Run the same prediction loop with the unshuffled validation loader during development. With `_, val_loader, _ = make_loaders()`, a prediction's position in the list corresponds to its position in `val_loader.dataset`.
+
+1. Select a large off-diagonal entry in the validation matrix and collect the positions with that pair of true and predicted labels.
 2. Compare those images with a similar number of correct predictions from the two classes. Form a hypothesis, such as missing collar detail or a background that obscures the outline.
-3. Test the hypothesis on validation before changing augmentations, the model, or the dataset. Report how many samples you inspected and include cases that run against your hypothesis.
+3. Check whether the feature also appears in correctly predicted validation images before changing augmentations, the model, or the dataset. Report how many samples you inspected and include cases that run against your hypothesis.
 
 ### Check your interpretation
 
-Tie each observation to a class pair, sample count, and follow-up check. A statement such as “the model struggles with shirts” lacks detail. “The model predicted 221 Shirt images as T-shirt/top, and most bad examples we reviewed had obscured collars” gives you a specific feature to compare across correct and incorrect predictions. Reserve the test set for a final comparison once the changes are settled.
+Tie each observation to a class pair, sample count, and follow-up check. For example, if obscured collars appear in 12 of 20 validation errors, record the same count for 20 correct predictions from that class before changing the preprocessing. Reserve the test set for a final comparison once the changes are settled.

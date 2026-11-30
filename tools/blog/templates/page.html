@@ -18,6 +18,15 @@
     <title>$title</title>
 </head>
 <body class="body blog-page">
+    <script>
+        // Runs before the first paint so the saved theme and search box never flash in late.
+        document.body.classList.add('blog-js');
+        try {
+            if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+        } catch {
+            // Storage is blocked; keep the light theme.
+        }
+    </script>
     <a href="#blog-content" class="blog-skip">Skip to content</a>
     <header>
         <nav class="navigation" aria-label="Main navigation">

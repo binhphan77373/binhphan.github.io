@@ -32,7 +32,7 @@ layer = nn.Linear(32, 16, bias=False)
 prune.l1_unstructured(layer, name="weight", amount=0.30)
 print("Sparsity:", (layer.weight == 0).float().mean().item())
 prune.remove(layer, "weight")
-print("Shape sau pruning:", tuple(layer.weight.shape))
+print("Shape after pruning:", tuple(layer.weight.shape))
 ```
 
 `prune.remove` folds the mask into the weights and keeps the zeros it created. If you fine-tune while preserving the pruned positions, keep the mask through the end of training. [PyTorch pruning tutorial](https://docs.pytorch.org/tutorials/intermediate/pruning_tutorial.html).
@@ -62,3 +62,62 @@ The first output contains entries for the original weights and their mask. The s
 ## Evaluate three pruning levels
 
 Start each pruning level from the same checkpoint and keep a fourth, unmodified copy as the baseline. Compare per-class F1, zero count, and actual file size on the validation experiment. If you need faster inference with dense kernels, try channel pruning and rebuild the affected layers with matching shapes. Rerun inference checks and measure on the same device. A sparse model without suitable kernels can still execute every multiply.
+
+## Rebuild two convolutions with fewer channels
+
+Save this example beside `train.py` and `fashion-cnn.pt` from the [CNN training tutorial](../build-train-model/). Rank the first layer's filters by the sum of their absolute weights. Keep 12 channels and copy the same indices along the input dimension of the second convolution. The later layers still receive 32 channels. [PyTorch Conv2d weight layout](https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html).
+
+```python
+from copy import deepcopy
+
+import torch
+from torch import nn
+
+from train import make_model
+
+dense = make_model()
+dense.load_state_dict(torch.load("fashion-cnn.pt", map_location="cpu", weights_only=True))
+dense.eval()
+scores = dense[0].weight.detach().abs().sum(dim=(1, 2, 3))
+keep = scores.topk(12).indices.sort().values
+removed = torch.ones(16, dtype=torch.bool)
+removed[keep] = False
+
+smaller = deepcopy(dense)
+smaller[0] = nn.Conv2d(1, 12, 3, padding=1)
+smaller[3] = nn.Conv2d(12, 32, 3, padding=1)
+smaller.eval()
+
+with torch.no_grad():
+    smaller[0].weight.copy_(dense[0].weight.index_select(0, keep))
+    smaller[0].bias.copy_(dense[0].bias.index_select(0, keep))
+    smaller[3].weight.copy_(dense[3].weight.index_select(1, keep))
+    smaller[3].bias.copy_(dense[3].bias)
+
+    batch = torch.rand(2, 1, 28, 28)
+    masked_features = dense[:3](batch)
+    masked_features[:, removed] = 0
+    torch.testing.assert_close(smaller(batch), dense[3:](masked_features))
+
+for network in (dense, smaller):
+    print(sum(parameter.numel() for parameter in network.parameters()))
+```
+
+The parameter count falls from 20,490 to 19,298. The assertion compares the rebuilt CNN with a reference that zeros the same channels before the second convolution. After verifying that the slices match, compare quality against the original dense CNN on validation data. The final linear layer still accounts for most parameters in this example.
+
+### Count the work saved by pruning a channel
+
+For an ungrouped convolution, count one multiply-accumulate (MAC) for each weight used at each output position. With output dimensions $H_o,W_o$, channel counts $C_i,C_o$, and kernel dimensions $K_h,K_w$, the dense estimate per image is
+
+$$
+\mathrm{MACs}=H_o W_o C_o C_i K_h K_w
+$$
+
+| Layer | Original MACs | MACs after channel pruning |
+| --- | ---: | ---: |
+| First convolution, 28 × 28 output | 112,896 | 84,672 |
+| Second convolution, 14 × 14 output | 903,168 | 677,376 |
+| Linear classifier | 15,680 | 15,680 |
+| Total | 1,031,744 | 777,728 |
+
+This estimate leaves out bias, activations, and pooling. The rebuilt model removes about 5.8% of parameters and 24.6% of the listed MACs because each convolution weight is used at many spatial positions. Compare measured latency as well. Channel widths can affect which kernel the runtime selects, so latency can change by a different proportion. [Measuring end-to-end latency](../model-optimization/).

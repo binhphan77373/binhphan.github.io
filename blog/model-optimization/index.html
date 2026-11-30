@@ -12,12 +12,21 @@
     <meta property="og:type" content="article">
     <link rel="stylesheet" href="../../assets/css/reset.css">
     <link rel="stylesheet" href="../../assets/css/stylesheet.css?v=c6a2850896c5">
-    <link rel="stylesheet" href="../../assets/css/blog.css?v=d53bae41420e">
+    <link rel="stylesheet" href="../../assets/css/blog.css?v=b71c9acbcb5c">
     <link rel="icon" href="../../assets/images/dut.png">
-    <script src="../../assets/js/blog.js?v=240d65bcf8b8" defer></script>
+    <script src="../../assets/js/blog.js?v=163db3439fa2" defer></script>
     <title>Finding the Bottleneck Before Optimizing a Model | Tech Blog</title>
 </head>
 <body class="body blog-page">
+    <script>
+        // Runs before the first paint so the saved theme and search box never flash in late.
+        document.body.classList.add('blog-js');
+        try {
+            if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+        } catch {
+            // Storage is blocked; keep the light theme.
+        }
+    </script>
     <a href="#blog-content" class="blog-skip">Skip to content</a>
     <header>
         <nav class="navigation" aria-label="Main navigation">
@@ -57,6 +66,10 @@
                             </ol>
                         </nav>
                     </details>
+                    <script>
+                        // Collapse on small screens before the first paint to avoid a layout shift.
+                        if (matchMedia('(max-width: 820px)').matches) document.querySelector('.blog-toc details').open = false;
+                    </script>
                 </aside>
                 <div class="blog-reading">
 <p>Suppose an application needs to classify 30 images per second on a CPU. A smaller model might help, but end-to-end speed also depends on decoding, preprocessing, and data copies. Measure each stage first, then compare optimization candidates on the same images.</p>
@@ -64,7 +77,10 @@
 <p>Record macro-F1, artifact size, peak memory, and p50 and p95 latency. About 95% of measurements fall at or below p95. Measure cold start separately, then warm up and benchmark with the same batch size, runtime, thread count, and input shape. On a GPU, synchronize the device when timing or use GPU timing events. State whether the measurement covers inference alone or the entire image-to-prediction pipeline. <a href="https://onnxruntime.ai/docs/performance/tune-performance/">ONNX Runtime performance tuning</a>.</p>
 <h2 id="distinguish-latency-from-throughput">Distinguish latency from throughput</h2>
 <p>Latency measures how long one request takes. Throughput measures how many images or requests a system processes per unit of time. Sequential inference at 40 ms per image gives about 25 images per second. An eight-image batch in 160 ms gives about 50 images per second, but an individual image still waits for its batch to finish and may wait to form the batch. Match the benchmark to the way the application receives requests.</p>
-<div class="math-block" tabindex="0"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mrow><mi mathvariant="normal">T</mi><mi mathvariant="normal">h</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">g</mi><mi mathvariant="normal">h</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">t</mi></mrow><mo>&#x0003D;</mo><mfrac><mrow><msub><mi>N</mi><mrow><mrow><mi mathvariant="normal">i</mi><mi mathvariant="normal">m</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">g</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">s</mi></mrow></mrow></msub></mrow><mrow><mi>&#x00394;</mi><mi>t</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">\mathrm{Throughput} = \frac{N_{\mathrm{images}}}{\Delta t}</annotation></semantics></math></div><p>Report the number of observations behind p95. For instance, the nearest-rank method takes the 95th value from 100 sorted latencies. For a continuous camera workload, measure long enough to include image loading and sustained load. Separate cold start to expose runtime initialization and model loading costs.</p>
+<div class="math-block" tabindex="0"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mrow><mi mathvariant="normal">T</mi><mi mathvariant="normal">h</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">g</mi><mi mathvariant="normal">h</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">t</mi></mrow><mo>&#x0003D;</mo><mfrac><mrow><msub><mi>N</mi><mrow><mrow><mi mathvariant="normal">i</mi><mi mathvariant="normal">m</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">g</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">s</mi></mrow></mrow></msub></mrow><mrow><mi>&#x00394;</mi><mi>t</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">\mathrm{Throughput} = \frac{N_{\mathrm{images}}}{\Delta t}</annotation></semantics></math></div><p>Report the number of observations behind p95. With the nearest-rank method, p95 is the value at position <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>&#x02308;</mi><mn>0.95</mn><mi>n</mi><mi>&#x02309;</mi></mrow><annotation encoding="application/x-tex">\lceil 0.95n\rceil</annotation></semantics></math> in the sorted list of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>n</mi></mrow><annotation encoding="application/x-tex">n</annotation></semantics></math> measurements, counting from one. For latencies of 18, 19, 21, 25, and 40 ms, p50 is 21 ms and p95 is 40 ms. With five measurements, the single slowest request determines p95. For a continuous camera workload, collect enough requests to include image loading and sustained load. Separate cold start to expose runtime initialization and model loading costs.</p>
+<h3 id="include-queueing-at-the-offered-request-rate">Include queueing at the offered request rate</h3>
+<p>A benchmark that waits for each response before sending the next request adapts its arrival rate to the service. A camera can keep sending frames regardless of how quickly inference finishes. A single worker taking 40 ms per frame can complete 25 frames per second. If 30 frames arrive every second and the system queues all of them, the backlog grows by about five frames per second and waiting time rises. Sending the next frame only after the previous one finishes leaves that backlog out of the measurement. <a href="https://www.usenix.org/legacy/events/nsdi06/tech/full_papers/schroeder/schroeder.pdf">Schroeder and colleagues on open and closed workload models</a>.</p>
+<p>Test at an arrival rate and burst pattern that resemble the application. Measure latency from frame arrival to prediction, alongside throughput, queue depth, and dropped-frame rate. A bounded queue or a policy that discards stale frames can protect latency at the cost of coverage, so report both the latency of processed frames and the fraction that were processed.</p>
 <h2 id="choose-metrics-for-the-observed-bottleneck">Choose metrics for the observed bottleneck</h2>
 <p>If download size matters, measure the artifact that actually ships. If RAM is limited, measure peak memory on the same workload. A smaller file can use similar RAM when the runtime decompresses it or changes the weight dtype. If validation macro-F1 falls, inspect per-class scores to see whether the loss affects a critical class. Record hardware, batch size, thread count, and the image set so the experiment can be repeated.</p>
 <h2 id="choose-a-technique-for-your-goal">Choose a technique for your goal</h2>
@@ -118,11 +134,15 @@
 <li>If inference improves while overall p95 misses the target, inspect the slowest requests and other stages before changing the model again.</li>
 </ol>
 <h3 id="check-the-result">Check the result</h3>
-<p>Compute end-to-end p95 from total request times. The slowest measurements for individual stages can occur in different requests. Record how many images you timed and how you warmed up, and reject a candidate if it violates a hard requirement. Keep stage-level timings so you can tell whether an improvement comes from the runtime or image input pipeline. <a href="https://docs.pytorch.org/tutorials/recipes/recipes/benchmark.html">PyTorch benchmark tutorial</a>.</p>
+<p>Compute end-to-end p95 from total request times. For example, if one image takes 30 ms to decode and 8 ms to infer and another takes 5 ms to decode and 25 ms to infer, their totals for those two stages are 38 and 30 ms. Summing each stage's maximum gives 55 ms, a total neither request experienced. Keep stage-level timings paired by request so you can trace what happened near the end-to-end p95. <a href="https://docs.pytorch.org/tutorials/recipes/recipes/benchmark.html">PyTorch benchmark tutorial</a>.</p>
                 </div>
             </div>
         </article>
         <nav class="blog-article-nav" aria-label="Article navigation">
+            <a class="blog-neighbor" rel="prev" href="../deploy-model/">
+                <span>Previous topic: Training and Deployment</span>
+                <strong>Deploying a Deep Learning Model with ONNX Runtime</strong>
+            </a>
             <a class="blog-neighbor" rel="next" href="../knowledge-distillation/">
                 <span>Next article</span>
                 <strong>Training a Student Model with Knowledge Distillation</strong>
@@ -133,19 +153,19 @@
         <div class="footer-content">
             <div class="footer-links">
                 <a href="mailto:binhphan77373@gmail.com" aria-label="Email">
-                    <img src="../../assets/images/communication.png" class="footer-icon" alt="Email"> Email
+                    <img src="../../assets/images/communication.png" class="footer-icon" width="18" height="18" loading="lazy" alt="Email"> Email
                 </a>
                 <a href="https://www.linkedin.com/in/prog1405/" target="_blank" rel="noopener" aria-label="LinkedIn">
-                    <img src="../../assets/images/linkedin.png" class="footer-icon" alt="LinkedIn"> LinkedIn
+                    <img src="../../assets/images/linkedin.png" class="footer-icon" width="18" height="18" loading="lazy" alt="LinkedIn"> LinkedIn
                 </a>
                 <a href="https://github.com/binhphan77373" target="_blank" rel="noopener" aria-label="GitHub">
-                    <img src="../../assets/images/github.png" class="footer-icon" alt="GitHub"> GitHub
+                    <img src="../../assets/images/github.png" class="footer-icon" width="18" height="18" loading="lazy" alt="GitHub"> GitHub
                 </a>
                 <a href="../../assets/pdf/CV_Phan_Binh_2025.pdf" target="_blank" rel="noopener" aria-label="Download CV">
-                    <img src="../../assets/images/cv.png" class="footer-icon" alt="CV"> CV
+                    <img src="../../assets/images/cv.png" class="footer-icon" width="18" height="18" loading="lazy" alt="CV"> CV
                 </a>
                 <a href="https://scholar.google.com/citations?user=cz7kL2oAAAAJ&amp;hl=vi" target="_blank" rel="noopener" aria-label="Google Scholar">
-                    <img src="../../assets/images/scholar.svg" class="footer-icon" alt=""> Google Scholar
+                    <img src="../../assets/images/scholar.svg" class="footer-icon" width="18" height="18" loading="lazy" alt=""> Google Scholar
                 </a>
             </div>
             <p class="footer-credit">Theme inspired by <a href="https://jonbarron.info/" target="_blank" rel="noopener">Jon Barron</a></p>

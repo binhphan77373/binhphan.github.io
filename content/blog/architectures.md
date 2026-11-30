@@ -19,6 +19,17 @@ $$
 
 A 3 × 3 convolution with 16 input channels and 32 output channels has $32(16\cdot 3\cdot 3+1)=4640$ parameters with a bias and no grouping. Increasing the image resolution leaves the parameter count unchanged while applying the same filters at more positions. [Conv2d output dimensions and weights](https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html).
 
+### Trace which input pixels a feature can see
+
+Output shape tells you how many features are produced. The theoretical receptive field tells you how much of the input could affect one output position. Track the receptive-field size $r_\ell$ and the spacing $j_\ell$ between neighboring output positions measured in input pixels. Start with $r_0=j_0=1$. A layer with kernel $K_\ell$, stride $S_\ell$, and dilation $D_\ell$ updates them as follows. [Computing receptive fields in CNNs](https://distill.pub/2019/computing-receptive-fields/).
+
+$$
+r_\ell=r_{\ell-1}+(K_\ell-1)D_\ell j_{\ell-1},\qquad
+j_\ell=j_{\ell-1} S_\ell
+$$
+
+For the tutorial CNN's convolution, pool, convolution, and pool, the receptive-field widths are 3, 4, 8, and 10 pixels. The final feature map has positions spaced four input pixels apart. Near the padded border, part of the 10 × 10 field falls outside the real image. The final classifier reads all positions after flattening and can therefore combine evidence across the full image. [The tutorial CNN's layer order](../build-train-model/).
+
 ## Read attention through its tensor dimensions
 
 Within one attention head, each token has a query and key of length $d_k$. The product $QK^\top$ scores each query against each key. After scaling by $\sqrt{d_k}$, softmax over the key dimension turns the scores into weights used to aggregate $V$. Masks can exclude padding or block future positions in an autoregressive model.
@@ -63,3 +74,9 @@ with torch.inference_mode():
 ### Check the result
 
 After two pooling layers, the shape should be `(2, 32, 7, 7)`. Flattening gives `(2, 1568)`. The final layer returns `(2, 10)`. Try 32 × 32 inputs. The feature map becomes 8 × 8 before flattening and the linear layer reports a size mismatch. You can enforce 28 × 28 at preprocessing or replace the last pooling operation with one that produces a fixed output size and evaluate the model again. Save the chosen input convention with your checkpoint.
+
+## Estimate activation memory separately from weights
+
+The same parameter count can serve very different input sizes. A 32-channel feature map at 14 × 14 contains 6,272 values per image. At 28 × 28, it contains 25,088 values even when the convolution's parameters stay the same. At FP32, that is about 25 kB versus 100 kB for that activation alone.
+
+For full attention on 196 tokens, an explicitly materialized score matrix contains 38,416 entries per head and image, or roughly 150 KiB at FP32. With 784 tokens it contains 614,656 entries, or about 2.34 MiB. These are sizes of one dense intermediate. Actual peak memory also depends on heads, batches, other activations, and the selected kernel. Some attention implementations avoid materializing the entire matrix. Record input resolution and batch size when comparing peak memory. [PyTorch scaled dot-product attention](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html).

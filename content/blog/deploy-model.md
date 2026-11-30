@@ -48,6 +48,16 @@ $$
 |z_{\mathrm{ort}}-z_{\mathrm{ref}}| \le \mathrm{atol}+\mathrm{rtol}\,|z_{\mathrm{ref}}|
 $$
 
+### Use the top-two margin to interpret logit differences
+
+For one image, let $z_{(1)}$ and $z_{(2)}$ be the largest and second-largest reference logits. If every logit changes by at most $\epsilon$, then the lead can shrink by at most $2\epsilon$. The reference class remains the unique winner whenever
+
+$$
+z_{(1)}-z_{(2)}>2\epsilon
+$$
+
+With logits $[2.00,1.99,0.10]$, the top-two margin is 0.01. Changes of magnitude up to 0.008 can flip the first two classes, for example if their new scores are 1.992 and 1.998. A larger margin can preserve the prediction even when the maximum logit error is the same. Log the margin and the observed logit difference for changed predictions, particularly when evaluating a lower-precision export. An error measured on one image gives an explanation for that image. Estimate quality on labeled examples representative of deployment. [Comparing an INT8 export with FP32](../quantization/).
+
 ## Try the batch sizes your application uses
 
 The exported model accepts one image at a time. A two-image tensor violates that fixed input shape. If your application batches requests, export again with a dynamic batch dimension using `dynamic_shapes` in the Dynamo exporter, or choose a suitable fixed batch size. Test the intended sizes on the target device because batching affects waiting time and memory. [Configuring ONNX export shapes](https://docs.pytorch.org/docs/stable/onnx_export.html).
@@ -58,7 +68,7 @@ Create one `InferenceSession` at application startup and reuse it across request
 
 ## Compare inference across more images
 
-The initial example checks one tensor. After running `export.py`, append the following code or run it in the same Python session. It measures the largest logit difference and counts changed top predictions over 32 validation images. This helps distinguish small numerical differences near decision boundaries from shape or preprocessing problems.
+The initial example checks one tensor. Append the following to `export.py` before running it. The loop measures the largest logit difference and counts changed top predictions over 32 validation images. This helps distinguish small numerical differences near decision boundaries from shape or preprocessing problems.
 
 ```python
 largest_error = 0.0
@@ -79,6 +89,28 @@ print("Samples with different predicted classes:", different_labels)
 
 ### Check the result
 
-Each image should pass the comparison at the chosen tolerances. An FP32 export typically gives small differences. Report the observed values because execution providers and hardware can vary. If every image shows a similar discrepancy, inspect the checkpoint and preprocessing. If only a few images exceed the threshold, examine their reference logits, error magnitudes, and image features before relaxing the tolerance.
+In one CPU run, all 32 comparisons passed. The largest absolute difference was about $3.81\times 10^{-6}$ and both runtimes chose the same class for all 32 images. Record your own values because execution providers and hardware can vary. If every image shows a similar discrepancy, inspect the checkpoint and preprocessing. If only a few images exceed the threshold, examine their reference logits and error magnitudes before relaxing the tolerance.
 
 Package the ONNX file with the class order, input shape and dtype, scaling rule, tensor names, and tested execution provider. Keep the 28 × 28 input and ten-score output documented together. When releasing a different model, rerun a fixed set of reference images through the pipeline and record the results with the release. To reduce model size next, see [INT8 quantization](../quantization/).
+
+## Verify preprocessing on an image file
+
+If your application accepts image files, use a simple fixture to check its preprocessing without involving the model. The function below accepts a Pillow image loaded with `Image.open()`. The fixture creates an image directly so you can run the check without external files. [Pillow image operations](https://pillow.readthedocs.io/en/stable/reference/Image.html).
+
+```python
+import numpy as np
+from PIL import Image
+
+
+def preprocess(image):
+    grayscale = image.convert("L").resize((28, 28), Image.Resampling.BILINEAR)
+    pixels = np.asarray(grayscale, dtype=np.float32) / np.float32(255)
+    return pixels[None, None, :, :]
+
+
+batch = preprocess(Image.new("RGB", (56, 56), (128, 128, 128)))
+assert batch.shape == (1, 1, 28, 28) and batch.dtype == np.float32
+np.testing.assert_allclose(batch, np.float32(128 / 255))
+```
+
+The fixture checks grayscale conversion, resizing, scaling, and axis order. For real inputs, also compare one recognizable image against training preprocessing. Direct resizing stretches non-square images, so evaluate any crop or padding policy on images representative of the application.

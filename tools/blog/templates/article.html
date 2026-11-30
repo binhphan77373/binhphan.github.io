@@ -17,6 +17,10 @@ $toc
                             </ol>
                         </nav>
                     </details>
+                    <script>
+                        // Collapse on small screens before the first paint to avoid a layout shift.
+                        if (matchMedia('(max-width: 820px)').matches) document.querySelector('.blog-toc details').open = false;
+                    </script>
                 </aside>
                 <div class="blog-reading">
 $body

@@ -55,6 +55,18 @@ $$
 
 KL divergence is directional. The function uses student log-probabilities and teacher probabilities to measure how well the student approximates the teacher. Use the same temperature for both distributions, align the output class indices, and preprocess images the way the teacher expects. [Using KL divergence in PyTorch](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.kl_div.html).
 
+### See how temperature changes the student gradient
+
+For one example and a fixed teacher, differentiating the scaled KL term with respect to the student's original logit gives
+
+$$
+\frac{\partial}{\partial z_{s,k}}
+\left[T^2 D_{\mathrm{KL}}(p_t\Vert p_s)\right]
+=T(p_{s,k}-p_{t,k})
+$$
+
+The softmax uses $z_s/T$, so its derivative introduces a factor $1/T$. At high temperature, the probability difference also shrinks roughly in proportion to $1/T$ for fixed logits. Multiplying by $T^2$ compensates for both effects. In that limit, the soft-loss gradient approaches the difference between the student and teacher logits after subtracting each model's mean logit, divided by the number of classes. The hard-label term still uses the original student logits. The temperature therefore affects which differences the student learns, even after gradient scaling. [Hinton et al., section 2](https://arxiv.org/pdf/1503.02531).
+
 ## Test the loss and set up a control
 
 Append this snippet to the `distillation_loss` example before running a longer experiment. It creates a small batch, checks that the loss is finite, and verifies that gradients flow to the student.
@@ -73,3 +85,55 @@ assert teacher_logits.grad is None
 ### Check the result
 
 Once the loss passes the test, run three configurations with the same student architecture, data split, and optimizer step count. Set `soft_weight=0` for the control. For the other two runs, fix a positive `soft_weight` and try two temperatures. Compare macro-F1 and mistakes on classes the teacher often confuses. With the same inference architecture, any quality difference reflects a training change.
+
+## Run a short controlled comparison
+
+Save the loss function and the code below together in `distill.py` next to `data.py`, `train.py`, and the trained `fashion-cnn.pt`. This CPU check trains each student for 40 batches and scores it on all 6,000 validation images. Resetting the seed before each run gives both students the same initialization and training batch order in this example.
+
+```python
+from itertools import islice
+
+from torch import nn
+
+from data import make_loaders
+from train import make_model
+
+teacher = make_model()
+teacher.load_state_dict(torch.load("fashion-cnn.pt", map_location="cpu", weights_only=True))
+teacher.eval()
+
+for soft_weight in (0.0, 0.4):
+    torch.manual_seed(42)
+    train_loader, val_loader, _ = make_loaders()
+    student = nn.Sequential(
+        nn.Conv2d(1, 8, 3, padding=1),
+        nn.ReLU(),
+        nn.MaxPool2d(2),
+        nn.Conv2d(8, 16, 3, padding=1),
+        nn.ReLU(),
+        nn.MaxPool2d(2),
+        nn.Flatten(),
+        nn.Linear(16 * 7 * 7, 10),
+    )
+    optimizer = torch.optim.Adam(student.parameters(), lr=1e-3)
+    for images, labels in islice(train_loader, 40):
+        logits = student(images)
+        if soft_weight:
+            with torch.no_grad():
+                teacher_logits = teacher(images)
+            loss = distillation_loss(logits, teacher_logits, labels, soft_weight=soft_weight)
+        else:
+            loss = F.cross_entropy(logits, labels)
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+
+    student.eval()
+    correct = 0
+    with torch.inference_mode():
+        for images, labels in val_loader:
+            correct += (student(images).argmax(dim=1) == labels).sum().item()
+    print(f"soft_weight={soft_weight:.1f} | val_accuracy={correct / len(val_loader.dataset):.3f}")
+```
+
+In one CPU run, validation accuracy after 40 batches was 62.2% for the hard-label control and 57.9% with distillation. Both scores come from the same validation images. Use this short run to verify the training paths. Before choosing a model, train for a full budget with several seeds and compare class-level scores using the [evaluation tutorial](../evaluation-metrics/).

@@ -109,5 +109,103 @@
         "description": "Monitor prediction quality and latency after deployment and rehearse a camera-change incident."
       }
     ]
+  },
+  {
+    "id": "deep-learning-topics",
+    "title": "Advanced Deep Learning",
+    "description": "Study learned representations, generative models, attention, scaling, and reliable evaluation.",
+    "posts": [
+      {
+        "slug": "self-supervised-learning",
+        "description": "Compare self-supervised contrastive learning and masked reconstruction, then evaluate features with a linear probe."
+      },
+      {
+        "slug": "generative-models",
+        "description": "Follow GAN and VAE training objectives and evaluate generated samples for quality and diversity."
+      },
+      {
+        "slug": "attention-transformers",
+        "description": "Understand attention mechanisms, verify causal masks, and estimate Transformer key-value cache memory."
+      },
+      {
+        "slug": "explainability",
+        "description": "Test explainability with Integrated Gradients and check whether attribution maps reflect learned model behavior."
+      },
+      {
+        "slug": "ethics-bias",
+        "description": "Connect ethics and bias to group-level errors, threshold selection, and model cards."
+      },
+      {
+        "slug": "scaling-deep-learning",
+        "description": "Compare model size and training data under a compute budget and measure memory and validation loss."
+      },
+      {
+        "slug": "few-shot-zero-shot",
+        "description": "Classify with a small labeled support set or text prompts and design an independent evaluation."
+      },
+      {
+        "slug": "edge-deep-learning",
+        "description": "Plan buffers, inference cadence, and end-to-end latency for deep learning in edge computing."
+      },
+      {
+        "slug": "federated-learning",
+        "description": "Calculate a federated averaging round and evaluate uneven client data, participation, and privacy."
+      },
+      {
+        "slug": "neural-architecture-search",
+        "description": "Choose a search space and compare exported architectures under a target-device latency constraint."
+      },
+      {
+        "slug": "deep-learning-directions",
+        "description": "Read current benchmarks and turn research directions in efficient, multimodal, and transferable models into experiments."
+      }
+    ]
+  },
+  {
+    "id": "embedded-systems",
+    "title": "Embedded Systems",
+    "description": "Follow embedded AI from cameras and compute platforms to real-time, power-efficient inference.",
+    "posts": [
+      {
+        "slug": "embedded-systems-overview",
+        "description": "Trace a sensor input through buffers and tasks, and test a timer counter across wraparound."
+      },
+      {
+        "slug": "embedded-ai-platforms",
+        "description": "Compare microcontrollers, Linux boards, and accelerated platforms using memory and sustained workloads."
+      },
+      {
+        "slug": "vision-sensors",
+        "description": "Read camera timestamps, pixel formats, and row stride before converting frames into model inputs."
+      },
+      {
+        "slug": "deep-learning-accelerators",
+        "description": "Use arithmetic intensity, memory bandwidth, and operator placement to explain accelerator performance."
+      },
+      {
+        "slug": "embedded-real-time",
+        "description": "Simulate deadline misses and define scheduling and buffering policies for real-time processing."
+      },
+      {
+        "slug": "edge-power-efficiency",
+        "description": "Measure energy per valid prediction and compare resolution, trigger policies, and supported precision."
+      },
+      {
+        "slug": "edge-ai-frameworks",
+        "description": "Compare edge AI frameworks and validate conversion and accelerator execution with LiteRT, ONNX Runtime, and TensorRT."
+      },
+      {
+        "slug": "embedded-model-optimization",
+        "description": "Compare quantization, pruning, and distillation under a joint flash, RAM, latency, and quality budget."
+      },
+      {
+        "slug": "embedded-ai-applications",
+        "description": "Evaluate object detection and tracking, face recognition, gestures, navigation for robots and drones, and medical imaging."
+      },
+      {
+        "slug": "embedded-ai-trends",
+        "description": "Test embedded AI claims about portability, energy, hardware gains, and updates across a device fleet."
+      }
+    ]
   }
 ]

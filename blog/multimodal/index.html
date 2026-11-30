@@ -12,12 +12,21 @@
     <meta property="og:type" content="article">
     <link rel="stylesheet" href="../../assets/css/reset.css">
     <link rel="stylesheet" href="../../assets/css/stylesheet.css?v=c6a2850896c5">
-    <link rel="stylesheet" href="../../assets/css/blog.css?v=d53bae41420e">
+    <link rel="stylesheet" href="../../assets/css/blog.css?v=b71c9acbcb5c">
     <link rel="icon" href="../../assets/images/dut.png">
-    <script src="../../assets/js/blog.js?v=240d65bcf8b8" defer></script>
+    <script src="../../assets/js/blog.js?v=163db3439fa2" defer></script>
     <title>Combining Text, Images, and Video with Multimodal Deep Learning | Tech Blog</title>
 </head>
 <body class="body blog-page">
+    <script>
+        // Runs before the first paint so the saved theme and search box never flash in late.
+        document.body.classList.add('blog-js');
+        try {
+            if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+        } catch {
+            // Storage is blocked; keep the light theme.
+        }
+    </script>
     <a href="#blog-content" class="blog-skip">Skip to content</a>
     <header>
         <nav class="navigation" aria-label="Main navigation">
@@ -57,6 +66,10 @@
                             </ol>
                         </nav>
                     </details>
+                    <script>
+                        // Collapse on small screens before the first paint to avoid a layout shift.
+                        if (matchMedia('(max-width: 820px)').matches) document.querySelector('.blog-toc details').open = false;
+                    </script>
                 </aside>
                 <div class="blog-reading">
 <p>A text-to-image search system has to connect a query such as “white sneakers” with pixels. In video search, a query like “someone opening a door” can also depend on what happens across frames. Start by choosing the right unit of data and defining what counts as a matching pair.</p>
@@ -67,6 +80,11 @@
 <div class="math-block" tabindex="0"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>s</mi><mo stretchy="false">&#x00028;</mo><mi>u</mi><mo>&#x0002C;</mo><mi>v</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mfrac><mrow><msup><mi>u</mi><mo>&#x022A4;</mo></msup><mi>v</mi></mrow><mrow><mo>&#x02016;</mo><mi>u</mi><msub><mo>&#x02016;</mo><mn>2</mn></msub><mspace width="0.167em" /><mo>&#x02016;</mo><mi>v</mi><msub><mo>&#x02016;</mo><mn>2</mn></msub></mrow></mfrac></mrow><annotation encoding="application/x-tex">s(u,v)=\frac{u^\top v}{\lVert u\rVert_2\,\lVert v\rVert_2}</annotation></semantics></math></div><p>A cosine score of 0.8 means two embeddings point in relatively similar directions. Calibrate it if you want to interpret it as the probability of a match. In the three-image example, a query near the horizontal axis ranks the first image ahead of the one at 45 degrees. In a real application, test both the image encoder and the query language. Try the same queries in Vietnamese and English to see whether the encoder understands Vietnamese descriptions beyond a few keywords.</p>
 <h2 id="build-batches-with-clearly-defined-matching-pairs">Build batches with clearly defined matching pairs</h2>
 <p>For a batch of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>B</mi></mrow><annotation encoding="application/x-tex">B</annotation></semantics></math> image–caption pairs, a dual encoder produces a <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>B</mi><mo>&#x000D7;</mo><mi>B</mi></mrow><annotation encoding="application/x-tex">B\times B</annotation></semantics></math> score matrix. If each image has exactly one correct caption in the batch, the diagonal contains matching pairs. Cross-entropy over rows and columns rewards retrieving the right text for an image and the right image for text. If several captions describe the same image, treating every off-diagonal pair as negative introduces noise. Check duplicates and define valid pairs before batching. <a href="https://arxiv.org/abs/2103.00020">CLIP's symmetric training objective</a>.</p>
+<h3 id="give-credit-to-several-valid-captions">Give credit to several valid captions</h3>
+<p>For one image <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>i</mi></mrow><annotation encoding="application/x-tex">i</annotation></semantics></math>, let <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>P</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">P_i</annotation></semantics></math> be the set of caption indices that count as matches and let <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>s</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub></mrow><annotation encoding="application/x-tex">s_{ij}</annotation></semantics></math> be the logit for caption <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>j</mi></mrow><annotation encoding="application/x-tex">j</annotation></semantics></math>. One objective rewards total softmax probability assigned to the positive set.</p>
+<div class="math-block" tabindex="0"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>&#x02113;</mi><mi>i</mi></msub><mo>&#x0003D;</mo><mo>&#x02212;</mo><mi>log</mi><mfrac><mrow><msub><mo>&#x02211;</mo><mrow><mi>j</mi><mo>&#x02208;</mo><msub><mi>P</mi><mi>i</mi></msub></mrow></msub><mi>exp</mi><mo stretchy="false">&#x00028;</mo><msub><mi>s</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo stretchy="false">&#x00029;</mo></mrow><mrow><msub><mo>&#x02211;</mo><mi>j</mi></msub><mi>exp</mi><mo stretchy="false">&#x00028;</mo><msub><mi>s</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo stretchy="false">&#x00029;</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">\ell_i=-\log
+\frac{\sum_{j\in P_i}\exp(s_{ij})}
+{\sum_j\exp(s_{ij})}</annotation></semantics></math></div><p>With scores <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mo stretchy="false">[</mo><mn>3</mn><mo>&#x0002C;</mo><mn>2</mn><mo>&#x0002C;</mo><mn>0</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[3,2,0]</annotation></semantics></math> and the first two captions valid, the loss is about 0.036. Using only the first caption as positive gives about 0.349 because the second caption then competes with it. Compute the numerator and denominator in log space as two log-sum-exp terms. Each scored row needs at least one positive. This objective rewards mass on the set, so it can give a low loss even when one valid caption dominates. Check retrieval recall when returning several distinct matches matters. <a href="https://arxiv.org/abs/1912.06430">A positive-set objective in MIL-NCE</a>.</p>
 <h2 id="rank-candidates-by-cosine-similarity">Rank candidates by cosine similarity</h2>
 <p>This example uses synthetic embeddings to illustrate the interface. Replace them with outputs from two encoders aligned to the same space. Their feature dimensions must agree.</p>
 <figure class="blog-code"><figcaption>python <button class="blog-copy" type="button" hidden>Copy</button></figcaption><pre tabindex="0"><code class="language-python"><span class="tok-kn">import</span><span class="tok-w"> </span><span class="tok-nn">torch</span>
@@ -79,6 +97,22 @@
 </code></pre></figure><h2 id="extend-the-baseline-to-video">Extend the baseline to video</h2>
 <p>Sample frames over time, encode each frame, and average the embeddings as a baseline for static scenes. For actions that depend on order, preserve timestamps or positions and use a sequence model. When padding short clips, mask the padded frames during aggregation. Split by source video to keep nearby clips from leaking across training and test.</p>
 <p>To evaluate video retrieval, select queries with known relevant videos and calculate the fraction with at least one match in the top five. Track object queries and action queries separately to see how frame sampling affects each group.</p>
+<h3 id="pool-frame-embeddings-with-a-padding-mask">Pool frame embeddings with a padding mask</h3>
+<p>In a batch of clips, use a Boolean mask alongside the frame embeddings. The mask has one entry per frame. Divide each clip's feature sum by its number of valid frames, then normalize the resulting clip embedding before ranking by cosine similarity.</p>
+<figure class="blog-code"><figcaption>python <button class="blog-copy" type="button" hidden>Copy</button></figcaption><pre tabindex="0"><code class="language-python"><span class="tok-kn">import</span><span class="tok-w"> </span><span class="tok-nn">torch</span>
+
+<span class="tok-n">frames</span> <span class="tok-o">=</span> <span class="tok-n">torch</span><span class="tok-o">.</span><span class="tok-n">tensor</span><span class="tok-p">([</span>
+    <span class="tok-p">[[</span><span class="tok-mf">1.0</span><span class="tok-p">,</span> <span class="tok-mf">2.0</span><span class="tok-p">],</span> <span class="tok-p">[</span><span class="tok-mf">3.0</span><span class="tok-p">,</span> <span class="tok-mf">4.0</span><span class="tok-p">],</span> <span class="tok-p">[</span><span class="tok-mf">100.0</span><span class="tok-p">,</span> <span class="tok-mf">100.0</span><span class="tok-p">]],</span>
+    <span class="tok-p">[[</span><span class="tok-mf">0.0</span><span class="tok-p">,</span> <span class="tok-mf">2.0</span><span class="tok-p">],</span> <span class="tok-p">[</span><span class="tok-mf">100.0</span><span class="tok-p">,</span> <span class="tok-mf">100.0</span><span class="tok-p">],</span> <span class="tok-p">[</span><span class="tok-mf">100.0</span><span class="tok-p">,</span> <span class="tok-mf">100.0</span><span class="tok-p">]],</span>
+<span class="tok-p">])</span>
+<span class="tok-n">valid</span> <span class="tok-o">=</span> <span class="tok-n">torch</span><span class="tok-o">.</span><span class="tok-n">tensor</span><span class="tok-p">([[</span><span class="tok-kc">True</span><span class="tok-p">,</span> <span class="tok-kc">True</span><span class="tok-p">,</span> <span class="tok-kc">False</span><span class="tok-p">],</span> <span class="tok-p">[</span><span class="tok-kc">True</span><span class="tok-p">,</span> <span class="tok-kc">False</span><span class="tok-p">,</span> <span class="tok-kc">False</span><span class="tok-p">]])</span>
+<span class="tok-n">counts</span> <span class="tok-o">=</span> <span class="tok-n">valid</span><span class="tok-o">.</span><span class="tok-n">sum</span><span class="tok-p">(</span><span class="tok-n">dim</span><span class="tok-o">=</span><span class="tok-mi">1</span><span class="tok-p">,</span> <span class="tok-n">keepdim</span><span class="tok-o">=</span><span class="tok-kc">True</span><span class="tok-p">)</span>
+<span class="tok-k">if</span> <span class="tok-p">(</span><span class="tok-n">counts</span> <span class="tok-o">==</span> <span class="tok-mi">0</span><span class="tok-p">)</span><span class="tok-o">.</span><span class="tok-n">any</span><span class="tok-p">():</span>
+    <span class="tok-k">raise</span> <span class="tok-ne">ValueError</span><span class="tok-p">(</span><span class="tok-s2">&quot;Every clip needs at least one valid frame&quot;</span><span class="tok-p">)</span>
+
+<span class="tok-n">pooled</span> <span class="tok-o">=</span> <span class="tok-n">frames</span><span class="tok-o">.</span><span class="tok-n">masked_fill</span><span class="tok-p">(</span><span class="tok-o">~</span><span class="tok-n">valid</span><span class="tok-o">.</span><span class="tok-n">unsqueeze</span><span class="tok-p">(</span><span class="tok-o">-</span><span class="tok-mi">1</span><span class="tok-p">),</span> <span class="tok-mi">0</span><span class="tok-p">)</span><span class="tok-o">.</span><span class="tok-n">sum</span><span class="tok-p">(</span><span class="tok-n">dim</span><span class="tok-o">=</span><span class="tok-mi">1</span><span class="tok-p">)</span> <span class="tok-o">/</span> <span class="tok-n">counts</span>
+<span class="tok-n">torch</span><span class="tok-o">.</span><span class="tok-n">testing</span><span class="tok-o">.</span><span class="tok-n">assert_close</span><span class="tok-p">(</span><span class="tok-n">pooled</span><span class="tok-p">,</span> <span class="tok-n">torch</span><span class="tok-o">.</span><span class="tok-n">tensor</span><span class="tok-p">([[</span><span class="tok-mf">2.0</span><span class="tok-p">,</span> <span class="tok-mf">3.0</span><span class="tok-p">],</span> <span class="tok-p">[</span><span class="tok-mf">0.0</span><span class="tok-p">,</span> <span class="tok-mf">2.0</span><span class="tok-p">]]))</span>
+</code></pre></figure><p>The first clip averages two frames and the second keeps its only valid frame. The large padding values make an unmasked average easy to detect. Try reversing the two valid frames in the first clip. Its average stays the same, which explains why this baseline loses frame order.</p>
 <h2 id="choose-a-metric-based-on-the-number-of-relevant-results">Choose a metric based on the number of relevant results</h2>
 <p>For a query with several relevant images or clips, distinguish <strong>Hit@K</strong> from <strong>Recall@K</strong>. Hit@K checks whether at least one relevant item appears in the top K. Recall@K divides the number of retrieved relevant items by the total labeled relevant items for that query. If a query has four relevant clips and retrieves two in the top five, Hit@5 is 1 and Recall@5 is 0.5. Average across queries and document how you handle those with no labeled relevant items.</p>
 <div class="math-block" tabindex="0"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">c</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">@</mi><mi mathvariant="normal">K</mi></mrow><mo>&#x0003D;</mo><mfrac><mrow><mo>&#x0007C;</mo><mi>R</mi><mo>&#x02229;</mo><mrow><mi mathvariant="normal">T</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">K</mi></mrow><mo>&#x0007C;</mo></mrow><mrow><mo>&#x0007C;</mo><mi>R</mi><mo>&#x0007C;</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">\mathrm{Recall@K}
@@ -114,19 +148,19 @@
         <div class="footer-content">
             <div class="footer-links">
                 <a href="mailto:binhphan77373@gmail.com" aria-label="Email">
-                    <img src="../../assets/images/communication.png" class="footer-icon" alt="Email"> Email
+                    <img src="../../assets/images/communication.png" class="footer-icon" width="18" height="18" loading="lazy" alt="Email"> Email
                 </a>
                 <a href="https://www.linkedin.com/in/prog1405/" target="_blank" rel="noopener" aria-label="LinkedIn">
-                    <img src="../../assets/images/linkedin.png" class="footer-icon" alt="LinkedIn"> LinkedIn
+                    <img src="../../assets/images/linkedin.png" class="footer-icon" width="18" height="18" loading="lazy" alt="LinkedIn"> LinkedIn
                 </a>
                 <a href="https://github.com/binhphan77373" target="_blank" rel="noopener" aria-label="GitHub">
-                    <img src="../../assets/images/github.png" class="footer-icon" alt="GitHub"> GitHub
+                    <img src="../../assets/images/github.png" class="footer-icon" width="18" height="18" loading="lazy" alt="GitHub"> GitHub
                 </a>
                 <a href="../../assets/pdf/CV_Phan_Binh_2025.pdf" target="_blank" rel="noopener" aria-label="Download CV">
-                    <img src="../../assets/images/cv.png" class="footer-icon" alt="CV"> CV
+                    <img src="../../assets/images/cv.png" class="footer-icon" width="18" height="18" loading="lazy" alt="CV"> CV
                 </a>
                 <a href="https://scholar.google.com/citations?user=cz7kL2oAAAAJ&amp;hl=vi" target="_blank" rel="noopener" aria-label="Google Scholar">
-                    <img src="../../assets/images/scholar.svg" class="footer-icon" alt=""> Google Scholar
+                    <img src="../../assets/images/scholar.svg" class="footer-icon" width="18" height="18" loading="lazy" alt=""> Google Scholar
                 </a>
             </div>
             <p class="footer-credit">Theme inspired by <a href="https://jonbarron.info/" target="_blank" rel="noopener">Jon Barron</a></p>

@@ -20,6 +20,16 @@ $$
 
 Resizing a 1,000 × 500 image to 640 pixels wide gives a scale of 0.64 and a new height of 320. Stretching it to 640 × 640 applies a different scale on each axis and distorts objects. If a model requires a square frame, resize proportionally and pad the remaining area. Save the scale and padding offsets if you need to map predicted boxes back to the original image. For downsampling, `INTER_AREA` is a reasonable starting point. [OpenCV geometric transformations](https://docs.opencv.org/4.x/da/d54/group__imgproc__transform.html).
 
+### Map detection boxes back after letterboxing
+
+Letterboxing resizes an image proportionally and pads it to the target shape. For box coordinates measured along pixel edges, let $s_x=W_r/W$ and $s_y=H_r/H$ be the scales from the actual resized dimensions. Let $p_x,p_y$ be the left and top padding in pixels. Map each corner from model input coordinates back to the original image with
+
+$$
+x=\frac{x_{\mathrm{input}}-p_x}{s_x},\qquad y=\frac{y_{\mathrm{input}}-p_y}{s_y}
+$$
+
+A 640 × 426 image becomes 320 × 213 inside a 320 × 320 input. Centering it with integer padding can put 53 pixels above and 54 below. An input box with corners $(10,73)$ and $(60,123)$ maps to $(20,40)$ and $(120,140)$. Save the applied padding and both scales because rounding the resized dimensions can make the two effective scales slightly different. If the detector returns normalized coordinates, convert them to input pixels first. Clip recovered boxes to the original image bounds before drawing or cropping.
+
 ## Write a preview script
 
 Install `opencv-python` with pip, save a color image as `input.jpg` beside your script, and run it from that directory. This example preserves the aspect ratio and only downsamples images wider than 640 pixels.
@@ -77,4 +87,17 @@ print([int(gray[20, x]) for x in (15, 45, 75)])
 
 The first line should print `(40, 90, 3) (40, 90)`. The gray levels should be close to `[76, 150, 29]` for red, green, and blue. Try applying the incorrect `COLOR_RGB2GRAY` conversion to `loaded`. The values of the red and blue bands swap while the shape stays the same. This check catches a problem that printing `shape` misses.
 
-Write down the input and output conventions for each step before passing an image to a model. For instance, OpenCV returns BGR in `H×W×3`, while a model might expect `1×3×H×W` with RGB channels and a `float32` dtype. Convert the channels, transpose the axes, and add the batch dimension separately. Reuse a synthetic image to verify each operation before testing with real photographs whose colors are harder to judge.
+### Validate a model's RGB input
+
+OpenCV returns BGR in `H×W×3`. A model may expect a batch of RGB images in `N×3×H×W` with `float32` values. Append the following to `check_colors.py` to check one such input contract. Start with the already-converted `rgb` array.
+
+```python
+chw = np.ascontiguousarray(rgb.transpose(2, 0, 1), dtype=np.float32)
+batch = chw[None, ...] / np.float32(255.0)
+
+assert batch.shape == (1, 3, 40, 90)
+assert batch.dtype == np.float32
+np.testing.assert_array_equal(batch[0, :, 20, 15], [1.0, 0.0, 0.0])
+```
+
+The last assertion checks the red band after applying channel conversion, axis reordering, and scaling. All three checks can pass without telling you whether the original capture is representative. For real inputs, document the expected resize and normalization as well. Apply extra normalization only when the model's input contract calls for it.

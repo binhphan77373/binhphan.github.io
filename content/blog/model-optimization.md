@@ -14,7 +14,13 @@ $$
 \mathrm{Throughput} = \frac{N_{\mathrm{images}}}{\Delta t}
 $$
 
-Report the number of observations behind p95. For instance, the nearest-rank method takes the 95th value from 100 sorted latencies. For a continuous camera workload, measure long enough to include image loading and sustained load. Separate cold start to expose runtime initialization and model loading costs.
+Report the number of observations behind p95. With the nearest-rank method, p95 is the value at position $\lceil 0.95n\rceil$ in the sorted list of $n$ measurements, counting from one. For latencies of 18, 19, 21, 25, and 40 ms, p50 is 21 ms and p95 is 40 ms. With five measurements, the single slowest request determines p95. For a continuous camera workload, collect enough requests to include image loading and sustained load. Separate cold start to expose runtime initialization and model loading costs.
+
+### Include queueing at the offered request rate
+
+A benchmark that waits for each response before sending the next request adapts its arrival rate to the service. A camera can keep sending frames regardless of how quickly inference finishes. A single worker taking 40 ms per frame can complete 25 frames per second. If 30 frames arrive every second and the system queues all of them, the backlog grows by about five frames per second and waiting time rises. Sending the next frame only after the previous one finishes leaves that backlog out of the measurement. [Schroeder and colleagues on open and closed workload models](https://www.usenix.org/legacy/events/nsdi06/tech/full_papers/schroeder/schroeder.pdf).
+
+Test at an arrival rate and burst pattern that resemble the application. Measure latency from frame arrival to prediction, alongside throughput, queue depth, and dropped-frame rate. A bounded queue or a policy that discards stale frames can protect latency at the cost of coverage, so report both the latency of processed frames and the fraction that were processed.
 
 ## Choose metrics for the observed bottleneck
 
@@ -53,4 +59,4 @@ INT8 meets all three requirements. The student has lower latency but loses 0.020
 
 ### Check the result
 
-Compute end-to-end p95 from total request times. The slowest measurements for individual stages can occur in different requests. Record how many images you timed and how you warmed up, and reject a candidate if it violates a hard requirement. Keep stage-level timings so you can tell whether an improvement comes from the runtime or image input pipeline. [PyTorch benchmark tutorial](https://docs.pytorch.org/tutorials/recipes/recipes/benchmark.html).
+Compute end-to-end p95 from total request times. For example, if one image takes 30 ms to decode and 8 ms to infer and another takes 5 ms to decode and 25 ms to infer, their totals for those two stages are 38 and 30 ms. Summing each stage's maximum gives 55 ms, a total neither request experienced. Keep stage-level timings paired by request so you can trace what happened near the end-to-end p95. [PyTorch benchmark tutorial](https://docs.pytorch.org/tutorials/recipes/recipes/benchmark.html).

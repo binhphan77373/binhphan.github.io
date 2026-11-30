@@ -61,3 +61,44 @@ for batch_size in (1, 32):
 The script reports two median timings under the same single-threaded conditions. Divide the batch time by its sample count for an average cost per sample. For user-facing request latency, include both the batch processing time and any wait to form the batch. Use the measurements to compare configurations on the same machine.
 
 Record at least the command, Python and framework versions, device configuration, input shape, and measured result. For ONNX Runtime, also record the execution provider and thread settings. Benchmark before changing runtimes and check logits from the same checkpoint as shown in [deploying with ONNX](../deploy-model/). This lets you track both speed and prediction differences.
+
+## Isolate what broke after an environment upgrade
+
+Start in the same terminal and environment that runs your script. Compare the interpreter, pip, and installed framework versions before reinstalling anything.
+
+```bash
+python -c "import sys; print(sys.executable)"
+python -m pip --version
+python -m pip show torch torchvision
+python -m pip check
+```
+
+If both packages are present but importing torchvision fails inside a compiled operator, compare their installation variants as well as their versions. A working import and a finite CPU result from the earlier smoke test give you a baseline before testing CUDA or a different runtime. `pip check` checks declared dependency requirements. Actual imports and a small forward pass test additional runtime behavior. [PyTorch installation selector](https://pytorch.org/get-started/locally/).
+
+## Verify that the framework registers your layers
+
+PyTorch recursively discovers registered child modules when it collects model parameters, builds a state dictionary, or moves a model to a device. A plain Python list of layers can run a forward loop, but layers kept only in that list are invisible to those operations. Use `ModuleList` when you need a list of registered layers and want to control how they are invoked. [PyTorch ModuleList](https://docs.pytorch.org/docs/stable/generated/torch.nn.ModuleList.html).
+
+```python
+import torch
+from torch import nn
+
+
+class Encoder(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.layers = nn.ModuleList([nn.Linear(4, 4), nn.Linear(4, 2)])
+
+    def forward(self, value):
+        for layer in self.layers:
+            value = layer(value)
+        return value
+
+
+model = Encoder()
+assert model(torch.zeros(3, 4)).shape == (3, 2)
+assert sum(parameter.numel() for parameter in model.parameters()) == 30
+assert "layers.1.weight" in model.state_dict()
+```
+
+The first layer has 20 parameters and the second has 10. Replacing `ModuleList` with a plain list preserves the output shape while the parameter check fails. Inspect `named_parameters()` and `state_dict()` when a new block produces outputs but its weights never update or appear in a checkpoint.

@@ -16,9 +16,22 @@ In a **shadow deployment**, the candidate processes copies of requests while the
 
 A shift in predicted class distribution can reflect changing product demand or a model failure. Check a fresh labeled sample to distinguish those cases. If labels arrive late, display when quality scores were last updated and how many samples were labeled. Report group support so readers can tell whether a score represents 20 images or 2,000.
 
+### Estimate quality when review oversamples one group
+
+Suppose 90% of requests come from newer cameras and 10% from older cameras. You label 100 randomly chosen images in each group. Review finds two errors in the first group and ten in the second. The reviewed sample has 6% errors because the groups are equally represented. Reweight each group's error rate by its share of production traffic to estimate the production error rate.
+
+$$
+\widehat{\mathrm{Error}}
+=0.90(0.02)+0.10(0.10)=0.028
+$$
+
+This 2.8% estimate assumes random review within each group and traffic shares from the same time window. Report the 10% error rate for older cameras alongside the aggregate so the cohort issue stays visible. If reviewers choose mostly uncertain images within a group, add a random audit sample to estimate quality for that group. For macro-F1 on the production mixture, weight samples in the confusion matrix and compute F1 from its weighted counts. F1 is nonlinear, so an average of group F1 scores can answer a different question. [Scikit-learn's weighted confusion matrix](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.confusion_matrix.html). [Class prevalence and precision](../evaluation-metrics/).
+
 ## Read a rollout example by camera group
 
-Suppose the old model has a p95 of 42 ms and a 60 ms operational limit. During the canary, the new model reports 48 ms overall, but older cameras reach 71 ms. Check p95 for each group before expanding the rollout. Trace the model and resize versions to find which step became slower. Record detection time, the affected group, configurations before and after, and post-rollback measurements. Include the same camera group in the next release's test set.
+Suppose a rollout requires p95 at or below 60 ms for each camera group. The candidate reports 48 ms overall. For older cameras in the same 30-minute window, the current version had a p95 of 42 ms over 3,100 requests and the candidate had a p95 of 71 ms over 500 requests. The candidate exceeds the group limit even though its overall latency passes. These counts and times are illustrative. [Google SRE guidance on comparing canary and control traffic](https://sre.google/workbook/canarying-releases/).
+
+Pause the rollout and inspect requests around the 95th percentile within that group. If the decode stage accounts for most of the extra time on those requests, compare input sizes and decoder versions. If inference slowed, check runtime and thread settings for the two versions. Record detection time, the affected camera group, the model and preprocessing versions, and p95 after rollback. Before expanding a future canary, set a minimum request count for each group and wait until its measurements meet that minimum.
 
 ## Rehearse a camera-change incident
 

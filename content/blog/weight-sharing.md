@@ -2,6 +2,12 @@
 
 A CNN kernel uses the same weights as it slides across positions. This allows it to recognize a pattern at multiple locations with fewer parameters than learning a separate filter at every position. Language models can apply the same idea by tying the input embedding matrix to the output token projection. [LeCun et al. on CNNs](https://leon.bottou.org/papers/lecun-98h). [The paper on tying embeddings](https://arxiv.org/abs/1608.05859).
 
+## Understand what shared filters imply about image shifts
+
+With stride one on an infinite grid, shifting the input by $\Delta$ shifts the convolution output by the same amount. If $\tau_\Delta$ denotes the shift, the relation is $f(\tau_\Delta x)=\tau_\Delta f(x)$. This property is called translation equivariance. Translation invariance would require the output to stay the same when the input moves.
+
+On finite images, padding can affect features at the border. Downsampling can also break equivariance to a one-pixel shift. For example, stride-two sampling selects values at indices 0 and 2 of $[0,1,0,0]$, yielding $[0,0]$. Move the impulse one position right to get $[0,0,1,0]$ and the sampled result becomes $[0,1]$. When the task requires stable predictions under small shifts, measure the effect of moving inputs by one or two pixels. [Zhang on downsampling and shift sensitivity in CNNs](https://proceedings.mlr.press/v97/zhang19a.html).
+
 ## Use one matrix for two operations
 
 For a vocabulary of `V` tokens and hidden size `D`, the embeddings have shape `[V, D]`. The projection from hidden states to logits also needs weights of shape `[V, D]`. Using one tensor saves $V \times D$ parameters compared with using separate matrices. Both operations contribute gradients to the shared weight.
@@ -67,3 +73,28 @@ torch.testing.assert_close(shared_grad, input_grad + output_grad)
 ### Check the result
 
 The assertion should pass for the same inputs and objective. Change a few token IDs and rerun it. The lookup gradient directly affects the rows for IDs used in the sequence, while the output projection can affect many rows. If you want two modules to share weights, check that they reference the same parameter. Giving independent parameters identical starting values still lets updates change them separately.
+
+## Check the padding row when tying embeddings
+
+In PyTorch, `padding_idx` suppresses gradients for that row through the embedding lookup. A tied output projection still includes that row when computing logits. If padding is in the output vocabulary, it participates in softmax even when every target in a batch is a real token. [PyTorch Embedding](https://docs.pytorch.org/docs/stable/generated/torch.nn.Embedding.html). [PyTorch CrossEntropyLoss](https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html).
+
+```python
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+embedding = nn.Embedding(4, 3, padding_idx=0)
+with torch.no_grad():
+    embedding.weight.zero_()
+    embedding.weight[1, 0] = 1
+    embedding.weight[2, 1] = 1
+
+tokens = torch.tensor([1, 2])
+logits = F.linear(embedding(tokens), embedding.weight)
+F.cross_entropy(logits, torch.tensor([2, 1]), ignore_index=0).backward()
+
+print(embedding.weight.grad[0])
+assert embedding.weight.grad[0].abs().sum().item() > 0
+```
+
+The padding row receives a gradient through the output projection. `ignore_index=0` skips positions where the target is padding. If your vocabulary prohibits emitting padding, exclude its logit from the softmax at valid positions and check that rule in generation, too.

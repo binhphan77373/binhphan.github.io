@@ -13,6 +13,10 @@ Deep learning advanced as architectures, data, and computing capacity improved t
 - **2017 — Transformer.** The architecture uses attention to model relationships between tokens and can process sequence positions in parallel during training. [The Transformer paper](https://arxiv.org/abs/1706.03762).
 - **2021 — CLIP.** Training on image–text pairs maps the two modalities into a shared representation space. Written class names can then serve as inputs to zero-shot classification. [The CLIP paper](https://arxiv.org/abs/2103.00020).
 
+### How Transformers changed the computation schedule
+
+In the original Transformer decoder, training starts with a start token followed by the known previous target tokens. Feeding those targets is called **teacher forcing**. A causal mask prevents each position from reading future targets, so the model can compute losses for all positions in one forward pass. In autoregressive generation, each new token must be generated before it can become input to the next step. Caching the previous keys and values avoids recomputing them as the prefix grows. A training-speed result and a generation-latency result therefore measure different computation schedules. [The Transformer decoder and masking](https://arxiv.org/html/1706.03762#S3.SS1). [Hugging Face's explanation of KV caching](https://huggingface.co/docs/transformers/en/cache_explanation).
+
 ## What made larger models possible?
 
 Backpropagation uses derivatives of the loss to determine how to update intermediate layers. The 1986 work by Rumelhart, Hinton, and Williams demonstrated how hidden layers could learn useful representations from output errors. Image recognition still depended on diverse labeled data, efficient convolution, and reliable ways to optimize deeper networks. [The 1986 paper on backpropagation](https://www.nature.com/articles/323533a0).
@@ -39,7 +43,9 @@ Treating the difference between two unrelated benchmark scores as an architectur
 
 ## Practice reading an experiment
 
-Find the ResNet comparison between plain and residual networks. Record the depth, error metric, and dataset for each row or curve. Check how training error and test error change. If a deeper network has higher training error, the reported optimization setup has yet to take advantage of its added representational capacity. [Plain and residual network experiments](https://arxiv.org/abs/1512.03385).
+Find Table 2 in the ResNet paper and compare validation top-1 error on ImageNet. The plain 18-layer network reached 27.94% error, while the plain 34-layer counterpart reached 28.54%, an increase of 0.60 percentage points. At the same depth of 34 layers, the residual network reached 25.03%, a reduction of 3.51 percentage points against the plain network. [ResNet, Table 2 and Figure 4](https://arxiv.org/html/1512.03385#S4).
+
+Figure 4 provides a second clue. The deeper plain network also had higher training error during training. The training curves support the authors' explanation that the deeper plain network was harder to optimize in this setup. When evaluating a similar change, compare both curves and compare architectures at the same depth before attributing a gain to a specific component. [ResNet, Figure 4](https://arxiv.org/html/1512.03385#S4).
 
 ### Check your interpretation
 

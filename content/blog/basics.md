@@ -36,6 +36,16 @@ $$
 
 You can also write the loss as log-sum-exp minus the target logit. Subtracting the maximum logit before exponentiating keeps the calculation stable for large values. `CrossEntropyLoss` takes logits and is equivalent to log-softmax followed by negative log-likelihood. Applying softmax first changes both the loss and its gradient. [PyTorch's cross-entropy definition](https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html).
 
+### Calculate cross-entropy without overflowing
+
+Let $m=\max_j z_j$. Factoring $\exp(m)$ out of the softmax denominator gives
+
+$$
+\ell(z,y) = (m-z_y)+\log\sum_{j=1}^{C}\exp(z_j-m)
+$$
+
+For logits $[1000,999,998]$ with the first class as the target, the naive denominator contains $\exp(1000)$, which overflows ordinary floating-point arithmetic. The shifted expression becomes $\log(1+e^{-1}+e^{-2})\approx 0.408$. Adding the same constant to every logit leaves the loss and probabilities unchanged. This is also why a numerically stable implementation can shift each row by its maximum before computing the sum. [PyTorch logsumexp](https://docs.pytorch.org/docs/stable/generated/torch.logsumexp.html).
+
 ## What happens to a weight in one update?
 
 Given the mini-batch gradient with respect to $\theta_t$, ordinary SGD takes a step in the opposite direction. A weight of 0.30 with gradient 0.40 and learning rate 0.05 becomes 0.28. A high learning rate can cause the loss to oscillate. A very low learning rate can take many epochs to show progress.
@@ -78,3 +88,23 @@ print(round(loss.item(), 3), logits.grad.round(decimals=3).tolist())
 ```
 
 The output shows a loss of `1.408` and a gradient close to `[0.665, -0.755, 0.090]`. Change the target to class 0 and compare the loss and gradient. Since it has the highest logit, the loss drops and its gradient becomes negative. If loss stalls in your real model, inspect the data, check that logits and loss are finite, and then inspect the gradients and optimizer. That order helps you identify the first failing step.
+
+### Locate the first failing training step
+
+In the first example, replace the two lines from `loss = ...` through `loss.backward()` with this block. It checks the model output and targets before computing the loss, then checks the gradients before the optimizer step.
+
+```python
+assert labels.dtype == torch.long
+assert labels.shape == (images.shape[0],)
+assert logits.shape == (images.shape[0], 10)
+assert torch.isfinite(logits).all()
+loss = nn.CrossEntropyLoss()(logits, labels)
+assert torch.isfinite(loss)
+loss.backward()
+for name, parameter in model.named_parameters():
+    if parameter.requires_grad:
+        assert parameter.grad is not None, f"No gradient for {name}"
+        assert torch.isfinite(parameter.grad).all(), f"Invalid gradient for {name}"
+```
+
+A missing gradient points you toward the computation graph or a parameter that did not participate in the forward pass. A finite gradient without a parameter update points you toward the optimizer, such as the wrong parameter list or a zero learning rate. Run these checks on a small batch first because inspecting every gradient adds work to each update. [PyTorch autograd tutorial](https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html).

@@ -5,19 +5,28 @@
     <meta charset="utf-8">
     <script src="../assets/js/clean-urls.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Practical articles on computer vision and deep learning, from image processing to training, optimizing, and deploying models.">
+    <meta name="description" content="Articles on computer vision, deep learning, and embedded systems, from image processing and model training to on-device inference.">
     <meta name="author" content="Phan Binh">
     <meta property="og:title" content="Tech Blog — Phan Binh">
-    <meta property="og:description" content="Practical articles on computer vision and deep learning, from image processing to training, optimizing, and deploying models.">
+    <meta property="og:description" content="Articles on computer vision, deep learning, and embedded systems, from image processing and model training to on-device inference.">
     <meta property="og:type" content="website">
     <link rel="stylesheet" href="../assets/css/reset.css">
     <link rel="stylesheet" href="../assets/css/stylesheet.css?v=c6a2850896c5">
-    <link rel="stylesheet" href="../assets/css/blog.css?v=d53bae41420e">
+    <link rel="stylesheet" href="../assets/css/blog.css?v=b71c9acbcb5c">
     <link rel="icon" href="../assets/images/dut.png">
-    <script src="../assets/js/blog.js?v=240d65bcf8b8" defer></script>
+    <script src="../assets/js/blog.js?v=163db3439fa2" defer></script>
     <title>Tech Blog — Phan Binh</title>
 </head>
 <body class="body blog-page">
+    <script>
+        // Runs before the first paint so the saved theme and search box never flash in late.
+        document.body.classList.add('blog-js');
+        try {
+            if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+        } catch {
+            // Storage is blocked; keep the light theme.
+        }
+    </script>
     <a href="#blog-content" class="blog-skip">Skip to content</a>
     <header>
         <nav class="navigation" aria-label="Main navigation">
@@ -38,14 +47,15 @@
         </header>
 
         <div class="blog-catalog">
-            <div class="blog-search" id="blog-search" role="search" aria-label="Article search" hidden>
+            <div class="blog-search" id="blog-search" role="search" aria-label="Article search">
                 <div class="blog-search-heading">
                     <label for="article-query">Search articles</label>
                     <output id="article-count" for="article-query" aria-live="polite"></output>
                 </div>
                 <div class="blog-search-controls">
+                    <span class="blog-search-icon" aria-hidden="true"></span>
                     <input id="article-query" type="search" placeholder="Try OpenCV, F1, or INT8" autocomplete="off">
-                    <button id="article-search-clear" type="button" hidden>Clear search</button>
+                    <button id="article-search-clear" type="button" aria-label="Clear search" hidden>Clear</button>
                 </div>
             </div>
 
@@ -57,6 +67,8 @@
                     <li><a href="#fashion-mnist">Training and Deployment</a></li>
                     <li><a href="#model-optimization">Model Optimization</a></li>
                     <li><a href="#applied-ml">Applied ML and Operations</a></li>
+                    <li><a href="#deep-learning-topics">Advanced Deep Learning</a></li>
+                    <li><a href="#embedded-systems">Embedded Systems</a></li>
                 </ul>
             </nav>
 
@@ -71,10 +83,12 @@
                             <li data-blog-post><a class="blog-post-link" href="./opencv/" aria-labelledby="post-opencv-title" aria-describedby="post-opencv-summary">
                                 <strong id="post-opencv-title">Reading, Converting, and Saving Images with OpenCV</strong>
                                 <p id="post-opencv-summary">Read an image with OpenCV, verify its shape and channel order, and save a grayscale preview with Python.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                             <li data-blog-post><a class="blog-post-link" href="./image-processing/" aria-labelledby="post-image-processing-title" aria-describedby="post-image-processing-summary">
                                 <strong id="post-image-processing-title">Separating Objects with Thresholding and Morphology</strong>
                                 <p id="post-image-processing-summary">Use Otsu thresholding, opening, and connected components to count dark objects on a light background.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                         </ol>
                     </section>
@@ -87,18 +101,22 @@
                             <li data-blog-post><a class="blog-post-link" href="./history/" aria-labelledby="post-history-title" aria-describedby="post-history-summary">
                                 <strong id="post-history-title">Five Milestones in the History of Deep Learning</strong>
                                 <p id="post-history-summary">Trace five milestones from LeNet to CLIP and examine the roles of architecture, data, and computing power.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                             <li data-blog-post><a class="blog-post-link" href="./libraries/" aria-labelledby="post-libraries-title" aria-describedby="post-libraries-summary">
                                 <strong id="post-libraries-title">Choosing Libraries and Tools for a Deep Learning Project</strong>
                                 <p id="post-libraries-summary">Choose tools for data loading, training, experiment tracking, and inference.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                             <li data-blog-post><a class="blog-post-link" href="./basics/" aria-labelledby="post-basics-title" aria-describedby="post-basics-summary">
                                 <strong id="post-basics-title">Following a Batch Through a Deep Learning Training Loop</strong>
                                 <p id="post-basics-summary">Follow an image batch through the forward pass, loss, backpropagation, and one PyTorch optimizer update.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                             <li data-blog-post><a class="blog-post-link" href="./architectures/" aria-labelledby="post-architectures-title" aria-describedby="post-architectures-summary">
                                 <strong id="post-architectures-title">Choosing Between CNNs, RNNs, Transformers, and Vision Transformers</strong>
                                 <p id="post-architectures-summary">Compare how CNNs, RNNs, Transformers, and ViTs process structured inputs and choose a baseline.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                         </ol>
                     </section>
@@ -111,18 +129,22 @@
                             <li data-blog-post><a class="blog-post-link" href="./data-preparation/" aria-labelledby="post-data-preparation-title" aria-describedby="post-data-preparation-summary">
                                 <strong id="post-data-preparation-title">Splitting Fashion-MNIST and Checking Your Batches</strong>
                                 <p id="post-data-preparation-summary">Split Fashion-MNIST into training, validation, and test sets and build data loaders for a CNN.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                             <li data-blog-post><a class="blog-post-link" href="./build-train-model/" aria-labelledby="post-build-train-model-title" aria-describedby="post-build-train-model-summary">
                                 <strong id="post-build-train-model-title">Building and Training Your First CNN with PyTorch</strong>
                                 <p id="post-build-train-model-summary">Train a Fashion-MNIST CNN with PyTorch and choose a checkpoint using validation loss.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                             <li data-blog-post><a class="blog-post-link" href="./evaluation-metrics/" aria-labelledby="post-evaluation-metrics-title" aria-describedby="post-evaluation-metrics-summary">
                                 <strong id="post-evaluation-metrics-title">Evaluating a Classifier with Accuracy, F1, and Confusion Matrices</strong>
                                 <p id="post-evaluation-metrics-summary">Measure accuracy and macro-F1 on Fashion-MNIST, then use a confusion matrix to inspect mistakes.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                             <li data-blog-post><a class="blog-post-link" href="./deploy-model/" aria-labelledby="post-deploy-model-title" aria-describedby="post-deploy-model-summary">
                                 <strong id="post-deploy-model-title">Deploying a Deep Learning Model with ONNX Runtime</strong>
                                 <p id="post-deploy-model-summary">Export the Fashion-MNIST CNN to ONNX and compare its ONNX Runtime logits with PyTorch.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                         </ol>
                     </section>
@@ -135,26 +157,32 @@
                             <li data-blog-post><a class="blog-post-link" href="./model-optimization/" aria-labelledby="post-model-optimization-title" aria-describedby="post-model-optimization-summary">
                                 <strong id="post-model-optimization-title">Finding the Bottleneck Before Optimizing a Model</strong>
                                 <p id="post-model-optimization-summary">Measure latency, memory, and quality on the target device before choosing an optimization technique.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                             <li data-blog-post><a class="blog-post-link" href="./knowledge-distillation/" aria-labelledby="post-knowledge-distillation-title" aria-describedby="post-knowledge-distillation-summary">
                                 <strong id="post-knowledge-distillation-title">Training a Student Model with Knowledge Distillation</strong>
                                 <p id="post-knowledge-distillation-summary">Train a student on hard labels and soft teacher targets with a PyTorch loss example.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                             <li data-blog-post><a class="blog-post-link" href="./quantization/" aria-labelledby="post-quantization-title" aria-describedby="post-quantization-summary">
                                 <strong id="post-quantization-title">Quantizing a CNN from FP32 to INT8 with ONNX Runtime</strong>
                                 <p id="post-quantization-summary">Apply INT8 quantization to the Fashion-MNIST CNN with ONNX Runtime and compare it against FP32.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                             <li data-blog-post><a class="blog-post-link" href="./pruning-sparsity/" aria-labelledby="post-pruning-sparsity-title" aria-describedby="post-pruning-sparsity-summary">
                                 <strong id="post-pruning-sparsity-title">When Pruning and Sparsity Make a Model Smaller</strong>
                                 <p id="post-pruning-sparsity-summary">Create sparse weights with PyTorch and check when pruning reduces latency or storage.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                             <li data-blog-post><a class="blog-post-link" href="./hyperparameter-tuning/" aria-labelledby="post-hyperparameter-tuning-title" aria-describedby="post-hyperparameter-tuning-summary">
                                 <strong id="post-hyperparameter-tuning-title">Tuning Hyperparameters Within a Fixed Budget</strong>
                                 <p id="post-hyperparameter-tuning-summary">Run a random search over learning rate and weight decay, then compare trials on validation data.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                             <li data-blog-post><a class="blog-post-link" href="./weight-sharing/" aria-labelledby="post-weight-sharing-title" aria-describedby="post-weight-sharing-summary">
                                 <strong id="post-weight-sharing-title">Sharing Weights in CNNs and Language Models</strong>
                                 <p id="post-weight-sharing-summary">See how CNNs share filters and language models tie their input and output embedding weights.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                         </ol>
                     </section>
@@ -167,72 +195,143 @@
                             <li data-blog-post><a class="blog-post-link" href="./transfer-learning/" aria-labelledby="post-transfer-learning-title" aria-describedby="post-transfer-learning-summary">
                                 <strong id="post-transfer-learning-title">Using a Pretrained ResNet for a Small Image Dataset</strong>
                                 <p id="post-transfer-learning-summary">Train a pretrained ResNet-18 head on a small image dataset and decide when to fine-tune the backbone.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                             <li data-blog-post><a class="blog-post-link" href="./multimodal/" aria-labelledby="post-multimodal-title" aria-describedby="post-multimodal-summary">
                                 <strong id="post-multimodal-title">Combining Text, Images, and Video with Multimodal Deep Learning</strong>
                                 <p id="post-multimodal-summary">Retrieve images with text embeddings and cosine similarity, then extend the baseline to video.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                             <li data-blog-post><a class="blog-post-link" href="./ml-in-production/" aria-labelledby="post-ml-in-production-title" aria-describedby="post-ml-in-production-summary">
                                 <strong id="post-ml-in-production-title">Monitoring Machine Learning Models in Production</strong>
                                 <p id="post-ml-in-production-summary">Monitor prediction quality and latency after deployment and rehearse a camera-change incident.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                        </ol>
+                    </section>
+                    <section class="blog-group" id="deep-learning-topics" aria-labelledby="deep-learning-topics-title" data-blog-group>
+                        <header class="blog-group-header">
+                            <h2 id="deep-learning-topics-title">Advanced Deep Learning</h2>
+                            <p>Study learned representations, generative models, attention, scaling, and reliable evaluation.</p>
+                        </header>
+                        <ol class="blog-posts">
+                            <li data-blog-post><a class="blog-post-link" href="./self-supervised-learning/" aria-labelledby="post-self-supervised-learning-title" aria-describedby="post-self-supervised-learning-summary">
+                                <strong id="post-self-supervised-learning-title">Learning Image Representations Without Manual Labels</strong>
+                                <p id="post-self-supervised-learning-summary">Compare self-supervised contrastive learning and masked reconstruction, then evaluate features with a linear probe.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./generative-models/" aria-labelledby="post-generative-models-title" aria-describedby="post-generative-models-summary">
+                                <strong id="post-generative-models-title">Generative Models for Images with GANs and VAEs</strong>
+                                <p id="post-generative-models-summary">Follow GAN and VAE training objectives and evaluate generated samples for quality and diversity.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./attention-transformers/" aria-labelledby="post-attention-transformers-title" aria-describedby="post-attention-transformers-summary">
+                                <strong id="post-attention-transformers-title">Understanding Attention Masks and Transformer Inference</strong>
+                                <p id="post-attention-transformers-summary">Understand attention mechanisms, verify causal masks, and estimate Transformer key-value cache memory.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./explainability/" aria-labelledby="post-explainability-title" aria-describedby="post-explainability-summary">
+                                <strong id="post-explainability-title">Testing Explanations for Deep Learning Predictions</strong>
+                                <p id="post-explainability-summary">Test explainability with Integrated Gradients and check whether attribution maps reflect learned model behavior.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./ethics-bias/" aria-labelledby="post-ethics-bias-title" aria-describedby="post-ethics-bias-summary">
+                                <strong id="post-ethics-bias-title">Auditing Bias in Deep Learning Systems</strong>
+                                <p id="post-ethics-bias-summary">Connect ethics and bias to group-level errors, threshold selection, and model cards.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./scaling-deep-learning/" aria-labelledby="post-scaling-deep-learning-title" aria-describedby="post-scaling-deep-learning-summary">
+                                <strong id="post-scaling-deep-learning-title">Scaling Deep Learning Under a Compute Budget</strong>
+                                <p id="post-scaling-deep-learning-summary">Compare model size and training data under a compute budget and measure memory and validation loss.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./few-shot-zero-shot/" aria-labelledby="post-few-shot-zero-shot-title" aria-describedby="post-few-shot-zero-shot-summary">
+                                <strong id="post-few-shot-zero-shot-title">Comparing Few-Shot and Zero-Shot Image Classification</strong>
+                                <p id="post-few-shot-zero-shot-summary">Classify with a small labeled support set or text prompts and design an independent evaluation.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./edge-deep-learning/" aria-labelledby="post-edge-deep-learning-title" aria-describedby="post-edge-deep-learning-summary">
+                                <strong id="post-edge-deep-learning-title">Designing a Deep Learning Pipeline for Edge Devices</strong>
+                                <p id="post-edge-deep-learning-summary">Plan buffers, inference cadence, and end-to-end latency for deep learning in edge computing.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./federated-learning/" aria-labelledby="post-federated-learning-title" aria-describedby="post-federated-learning-summary">
+                                <strong id="post-federated-learning-title">Training Across Devices with Federated Learning</strong>
+                                <p id="post-federated-learning-summary">Calculate a federated averaging round and evaluate uneven client data, participation, and privacy.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./neural-architecture-search/" aria-labelledby="post-neural-architecture-search-title" aria-describedby="post-neural-architecture-search-summary">
+                                <strong id="post-neural-architecture-search-title">Searching for Neural Architectures That Fit a Device</strong>
+                                <p id="post-neural-architecture-search-summary">Choose a search space and compare exported architectures under a target-device latency constraint.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./deep-learning-directions/" aria-labelledby="post-deep-learning-directions-title" aria-describedby="post-deep-learning-directions-summary">
+                                <strong id="post-deep-learning-directions-title">Reading Deep Learning Progress and Open Research Questions</strong>
+                                <p id="post-deep-learning-directions-summary">Read current benchmarks and turn research directions in efficient, multimodal, and transferable models into experiments.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                        </ol>
+                    </section>
+                    <section class="blog-group" id="embedded-systems" aria-labelledby="embedded-systems-title" data-blog-group>
+                        <header class="blog-group-header">
+                            <h2 id="embedded-systems-title">Embedded Systems</h2>
+                            <p>Follow embedded AI from cameras and compute platforms to real-time, power-efficient inference.</p>
+                        </header>
+                        <ol class="blog-posts">
+                            <li data-blog-post><a class="blog-post-link" href="./embedded-systems-overview/" aria-labelledby="post-embedded-systems-overview-title" aria-describedby="post-embedded-systems-overview-summary">
+                                <strong id="post-embedded-systems-overview-title">Understanding Embedded Systems Through a Sensor Pipeline</strong>
+                                <p id="post-embedded-systems-overview-summary">Trace a sensor input through buffers and tasks, and test a timer counter across wraparound.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./embedded-ai-platforms/" aria-labelledby="post-embedded-ai-platforms-title" aria-describedby="post-embedded-ai-platforms-summary">
+                                <strong id="post-embedded-ai-platforms-title">Choosing an Embedded Computing Platform for AI</strong>
+                                <p id="post-embedded-ai-platforms-summary">Compare microcontrollers, Linux boards, and accelerated platforms using memory and sustained workloads.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./vision-sensors/" aria-labelledby="post-vision-sensors-title" aria-describedby="post-vision-sensors-summary">
+                                <strong id="post-vision-sensors-title">Working with Cameras and Sensors for Embedded Vision</strong>
+                                <p id="post-vision-sensors-summary">Read camera timestamps, pixel formats, and row stride before converting frames into model inputs.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./deep-learning-accelerators/" aria-labelledby="post-deep-learning-accelerators-title" aria-describedby="post-deep-learning-accelerators-summary">
+                                <strong id="post-deep-learning-accelerators-title">Understanding Accelerators for Deep Learning on Embedded Devices</strong>
+                                <p id="post-deep-learning-accelerators-summary">Use arithmetic intensity, memory bandwidth, and operator placement to explain accelerator performance.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./embedded-real-time/" aria-labelledby="post-embedded-real-time-title" aria-describedby="post-embedded-real-time-summary">
+                                <strong id="post-embedded-real-time-title">Meeting Real-Time Deadlines in Embedded Inference</strong>
+                                <p id="post-embedded-real-time-summary">Simulate deadline misses and define scheduling and buffering policies for real-time processing.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./edge-power-efficiency/" aria-labelledby="post-edge-power-efficiency-title" aria-describedby="post-edge-power-efficiency-summary">
+                                <strong id="post-edge-power-efficiency-title">Measuring and Improving Energy Efficiency for Edge AI</strong>
+                                <p id="post-edge-power-efficiency-summary">Measure energy per valid prediction and compare resolution, trigger policies, and supported precision.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./edge-ai-frameworks/" aria-labelledby="post-edge-ai-frameworks-title" aria-describedby="post-edge-ai-frameworks-summary">
+                                <strong id="post-edge-ai-frameworks-title">Choosing an Inference Framework for Edge AI</strong>
+                                <p id="post-edge-ai-frameworks-summary">Compare edge AI frameworks and validate conversion and accelerator execution with LiteRT, ONNX Runtime, and TensorRT.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./embedded-model-optimization/" aria-labelledby="post-embedded-model-optimization-title" aria-describedby="post-embedded-model-optimization-summary">
+                                <strong id="post-embedded-model-optimization-title">Model Optimization for Embedded Inference</strong>
+                                <p id="post-embedded-model-optimization-summary">Compare quantization, pruning, and distillation under a joint flash, RAM, latency, and quality budget.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./embedded-ai-applications/" aria-labelledby="post-embedded-ai-applications-title" aria-describedby="post-embedded-ai-applications-summary">
+                                <strong id="post-embedded-ai-applications-title">Evaluating Embedded AI in Five Vision Applications</strong>
+                                <p id="post-embedded-ai-applications-summary">Evaluate object detection and tracking, face recognition, gestures, navigation for robots and drones, and medical imaging.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
+                            </a></li>
+                            <li data-blog-post><a class="blog-post-link" href="./embedded-ai-trends/" aria-labelledby="post-embedded-ai-trends-title" aria-describedby="post-embedded-ai-trends-summary">
+                                <strong id="post-embedded-ai-trends-title">Evaluating Trends and Challenges in Embedded AI</strong>
+                                <p id="post-embedded-ai-trends-summary">Test embedded AI claims about portability, energy, hardware gains, and updates across a device fleet.</p>
+                                <span class="blog-post-arrow" aria-hidden="true"></span>
                             </a></li>
                         </ol>
                     </section>
                 </div>
                 <p id="blog-no-results" class="blog-no-results" hidden>No articles match your search.</p>
-
-                <details class="blog-roadmap">
-                    <summary>Planned topics</summary>
-                    <div class="blog-roadmap-grid">
-<section aria-labelledby="deep-learning-topics">
-    <h3 id="deep-learning-topics">Advanced Deep Learning</h3>
-    <ol>
-        <li>Self-supervised learning</li>
-        <li>Generative models (e.g., GANs, VAEs)</li>
-        <li>Attention mechanisms and transformers</li>
-        <li>Explainability in deep learning</li>
-        <li>Ethics and bias in deep learning</li>
-        <li>Scaling deep learning</li>
-        <li>Few-shot and zero-shot learning</li>
-        <li>Deep learning in edge computing</li>
-        <li>Federated learning</li>
-        <li>Neural architecture search</li>
-        <li>Deep learning: present and future</li>
-    </ol>
-</section>
-<section aria-labelledby="embedded-systems">
-    <h3 id="embedded-systems">Embedded Systems</h3>
-    <ol>
-        <li>Overview of embedded systems</li>
-        <li>Embedded computing platforms for AI</li>
-        <li>Sensors and cameras for vision tasks</li>
-        <li>Accelerators for deep learning</li>
-        <li>Real-time processing in embedded systems</li>
-        <li>Power-efficient deep learning on edge devices</li>
-        <li>Edge AI frameworks</li>
-        <li>
-            Model optimization for embedded systems
-            <ul>
-                <li>Quantization</li>
-                <li>Pruning</li>
-                <li>Distillation</li>
-            </ul>
-        </li>
-        <li>
-            Applications
-            <ul>
-                <li>Object detection and tracking</li>
-                <li>Face recognition</li>
-                <li>Gesture recognition</li>
-                <li>Autonomous navigation (e.g., drones, robots)</li>
-                <li>Medical imaging on embedded devices</li>
-            </ul>
-        </li>
-        <li>Trends and challenges in embedded AI</li>
-    </ol>
-</section>
-                    </div>
-                </details>
             </div>
         </div>
     </main>
@@ -240,19 +339,19 @@
         <div class="footer-content">
             <div class="footer-links">
                 <a href="mailto:binhphan77373@gmail.com" aria-label="Email">
-                    <img src="../assets/images/communication.png" class="footer-icon" alt="Email"> Email
+                    <img src="../assets/images/communication.png" class="footer-icon" width="18" height="18" loading="lazy" alt="Email"> Email
                 </a>
                 <a href="https://www.linkedin.com/in/prog1405/" target="_blank" rel="noopener" aria-label="LinkedIn">
-                    <img src="../assets/images/linkedin.png" class="footer-icon" alt="LinkedIn"> LinkedIn
+                    <img src="../assets/images/linkedin.png" class="footer-icon" width="18" height="18" loading="lazy" alt="LinkedIn"> LinkedIn
                 </a>
                 <a href="https://github.com/binhphan77373" target="_blank" rel="noopener" aria-label="GitHub">
-                    <img src="../assets/images/github.png" class="footer-icon" alt="GitHub"> GitHub
+                    <img src="../assets/images/github.png" class="footer-icon" width="18" height="18" loading="lazy" alt="GitHub"> GitHub
                 </a>
                 <a href="../assets/pdf/CV_Phan_Binh_2025.pdf" target="_blank" rel="noopener" aria-label="Download CV">
-                    <img src="../assets/images/cv.png" class="footer-icon" alt="CV"> CV
+                    <img src="../assets/images/cv.png" class="footer-icon" width="18" height="18" loading="lazy" alt="CV"> CV
                 </a>
                 <a href="https://scholar.google.com/citations?user=cz7kL2oAAAAJ&amp;hl=vi" target="_blank" rel="noopener" aria-label="Google Scholar">
-                    <img src="../assets/images/scholar.svg" class="footer-icon" alt=""> Google Scholar
+                    <img src="../assets/images/scholar.svg" class="footer-icon" width="18" height="18" loading="lazy" alt=""> Google Scholar
                 </a>
             </div>
             <p class="footer-credit">Theme inspired by <a href="https://jonbarron.info/" target="_blank" rel="noopener">Jon Barron</a></p>

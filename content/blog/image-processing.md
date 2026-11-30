@@ -8,6 +8,8 @@ Gaussian blur smooths noise before thresholding. Otsu's method selects a single 
 
 Opening applies erosion followed by dilation. A small kernel can remove white specks. Closing reverses the order and can fill narrow gaps. Choose a kernel smaller than the details you want to preserve. [OpenCV morphological transformations](https://docs.opencv.org/4.x/d9/d61/tutorial_py_morphological_ops.html).
 
+Install `opencv-python` with `python -m pip install opencv-python`. Put a photo named `parts.jpg` beside the script, then run it from that directory. The photo should show dark parts against a light background. For a controlled input, use the synthetic image in [the counting exercise](#separate-thresholding-errors-from-counting-errors).
+
 ```python
 import cv2
 
@@ -24,7 +26,8 @@ clean = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
 count, _, stats, _ = cv2.connectedComponentsWithStats(clean)
 areas = stats[1:count, cv2.CC_STAT_AREA]  # Skip the background at index 0.
 
-cv2.imwrite("parts-mask.png", clean)
+if not cv2.imwrite("parts-mask.png", clean):
+    raise OSError("Could not save parts-mask.png")
 print("Regions with at least 50 pixels:", int((areas >= 50).sum()))
 ```
 
@@ -50,7 +53,7 @@ Compare `parts-mask.png` with the original image. Touching components can merge 
 
 ## Separate thresholding errors from counting errors
 
-Create an image with three circular components on a light background. If you ran the first example, set your original test image aside, generate `parts-fixture.png`, and update the main script to read it in place of `parts.jpg`.
+Save the following as `make_parts.py` and run it to create an image with three circular components. Update both mentions of `parts.jpg` in the counting script to `parts-fixture.png`, then rerun it. The expected output is `Regions with at least 50 pixels: 3`.
 
 ```python
 import cv2
@@ -74,3 +77,33 @@ assert cv2.imwrite("parts-fixture.png", image)
 Save the blurred image, the mask before opening, and the mask after opening. If an object disappears in the first mask, check the threshold direction and lighting. If it only disappears after opening, reduce the kernel size or filter noise by component area. If the mask still contains every object but the count is low, draw boxes from the connected-component statistics to see whether objects merged or fell below the area cutoff. [OpenCV image filters](https://docs.opencv.org/4.x/d4/d13/tutorial_py_filtering.html).
 
 Both the area cutoff and region count depend on image size. Hold back a few difficult photographs while tuning. Once you settle on a configuration, measure counting errors on the held-out images to see how well it transfers to another capture session.
+
+For a low count on the fixture, print `areas.tolist()` before applying the cutoff. If it shows three similarly sized areas but the final count is lower, the cutoff is the first thing to check. If it shows one large area where two parts meet, the merge happened before the cutoff. Lowering the cutoff cannot separate those parts. Use the foreground components' sizes and bounding boxes to distinguish those cases. [OpenCV connected-component statistics](https://docs.opencv.org/4.x/d3/dc0/group__imgproc__shape.html).
+
+## Separate touching objects with watershed markers
+
+For touching round objects, the distance transform is largest near each center because it measures distance to the nearest background pixel. Threshold the distance map to get one interior seed per object. A marker-based watershed grows regions from the seeds on the image, with an explicit background marker. In OpenCV the input markers are a signed 32-bit label image. Zero marks unknown pixels. The resulting label image uses −1 for watershed boundaries. [OpenCV watershed tutorial](https://docs.opencv.org/4.x/d3/db4/tutorial_py_watershed.html).
+
+```python
+import cv2
+import numpy as np
+
+mask = np.zeros((120, 164), dtype=np.uint8)
+for x in (60, 103):
+    cv2.circle(mask, (x, 60), 28, 255, thickness=-1)
+
+distance = cv2.distanceTransform(mask, cv2.DIST_L2, 5)
+seeds = (distance > 0.8 * distance.max()).astype(np.uint8)
+_, markers = cv2.connectedComponents(seeds)
+markers += 1
+support = cv2.dilate(mask, np.ones((3, 3), dtype=np.uint8))
+markers[(support > 0) & (seeds == 0)] = 0
+image = cv2.cvtColor(255 - mask, cv2.COLOR_GRAY2BGR)
+labels = cv2.watershed(image, markers)
+
+assert cv2.connectedComponents(mask)[0] - 1 == 1
+assert np.count_nonzero(np.unique(labels) > 1) == 2
+assert {labels[60, 60], labels[60, 103]} == {2, 3}
+```
+
+The binary mask has one connected region. The distance threshold produces two seeds, and their centers end up with different labels. Inspect the seed image before tuning watershed on real data. A high global threshold can erase the seed of a small object next to a large one. A low threshold can join neighboring seeds. An irregular object can produce several local peaks and be split into several regions. Check that the seed map assigns one marker to each object before interpreting the final boundaries.

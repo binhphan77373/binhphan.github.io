@@ -12,12 +12,21 @@
     <meta property="og:type" content="article">
     <link rel="stylesheet" href="../../assets/css/reset.css">
     <link rel="stylesheet" href="../../assets/css/stylesheet.css?v=c6a2850896c5">
-    <link rel="stylesheet" href="../../assets/css/blog.css?v=d53bae41420e">
+    <link rel="stylesheet" href="../../assets/css/blog.css?v=b71c9acbcb5c">
     <link rel="icon" href="../../assets/images/dut.png">
-    <script src="../../assets/js/blog.js?v=240d65bcf8b8" defer></script>
+    <script src="../../assets/js/blog.js?v=163db3439fa2" defer></script>
     <title>Tuning Hyperparameters Within a Fixed Budget | Tech Blog</title>
 </head>
 <body class="body blog-page">
+    <script>
+        // Runs before the first paint so the saved theme and search box never flash in late.
+        document.body.classList.add('blog-js');
+        try {
+            if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+        } catch {
+            // Storage is blocked; keep the light theme.
+        }
+    </script>
     <a href="#blog-content" class="blog-skip">Skip to content</a>
     <header>
         <nav class="navigation" aria-label="Main navigation">
@@ -56,6 +65,10 @@
                             </ol>
                         </nav>
                     </details>
+                    <script>
+                        // Collapse on small screens before the first paint to avoid a layout shift.
+                        if (matchMedia('(max-width: 820px)').matches) document.querySelector('.blog-toc details').open = false;
+                    </script>
                 </aside>
                 <div class="blog-reading">
 <p>Backpropagation helps update the weights during training. Hyperparameters such as learning rate, weight decay, batch size, and channel count are set outside those updates. Start a search by stating which metric to optimize, how much time you can spend, and how the data is split.</p>
@@ -74,6 +87,11 @@
 <h2 id="budget-the-search-and-make-fair-comparisons">Budget the search and make fair comparisons</h2>
 <p>Log-uniform sampling draws an exponent <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>u</mi></mrow><annotation encoding="application/x-tex">u</annotation></semantics></math> uniformly, then converts it to learning rate <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>&#x003B7;</mi></mrow><annotation encoding="application/x-tex">\eta</annotation></semantics></math>. Across the range from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msup><mn>10</mn><mrow><mo>&#x02212;</mo><mn>4</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math> to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msup><mn>10</mn><mrow><mo>&#x02212;</mo><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-2}</annotation></semantics></math>, the interval from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msup><mn>10</mn><mrow><mo>&#x02212;</mo><mn>4</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math> to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msup><mn>10</mn><mrow><mo>&#x02212;</mo><mn>3</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-3}</annotation></semantics></math> is as likely as the interval from <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msup><mn>10</mn><mrow><mo>&#x02212;</mo><mn>3</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-3}</annotation></semantics></math> to <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msup><mn>10</mn><mrow><mo>&#x02212;</mo><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-2}</annotation></semantics></math>. Sampling learning rates uniformly on the linear scale would spend most trials at the high end.</p>
 <div class="math-block" tabindex="0"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>u</mi><mi>&#x0007E;</mi><mrow><mi mathvariant="normal">U</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">f</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">m</mi></mrow><mo stretchy="false">&#x00028;</mo><mo>&#x02212;</mo><mn>4</mn><mo>&#x0002C;</mo><mo>&#x02212;</mo><mn>2</mn><mo stretchy="false">&#x00029;</mo><mo>&#x0002C;</mo><mspace width="2em" /><mi>&#x003B7;</mi><mo>&#x0003D;</mo><msup><mn>10</mn><mrow><mi>u</mi></mrow></msup></mrow><annotation encoding="application/x-tex">u \sim \mathrm{Uniform}(-4,-2), \qquad \eta = 10^{u}</annotation></semantics></math></div><p>With a budget of 30 epoch runs, give eight configurations three epochs each, spending 24. Continue the three with the best validation loss for two more epochs each. Compare those finalists at epoch five. This schedule can discard slow-starting configurations, so consider fewer, longer trials if loss curves usually separate late.</p>
+<h3 id="relate-the-trial-budget-to-search-coverage">Relate the trial budget to search coverage</h3>
+<p>Suppose configurations that meet your validation target occupy a fraction <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>q</mi></mrow><annotation encoding="application/x-tex">q</annotation></semantics></math> of the probability mass under your sampling distribution. For <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>n</mi></mrow><annotation encoding="application/x-tex">n</annotation></semantics></math> independent draws, the probability of sampling at least one such configuration is</p>
+<div class="math-block" tabindex="0"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mo movablelimits="true">Pr</mo><mo stretchy="false">&#x00028;</mo><mtext>at&#x000A0;least&#x000A0;one&#x000A0;hit</mtext><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mn>1</mn><mo>&#x02212;</mo><mo stretchy="false">&#x00028;</mo><mn>1</mn><mo>&#x02212;</mo><mi>q</mi><msup><mo stretchy="false">&#x00029;</mo><mi>n</mi></msup></mrow><annotation encoding="application/x-tex">\Pr(\text{at least one hit})=1-(1-q)^n</annotation></semantics></math></div><p>If <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>q</mi><mo>&#x0003D;</mo><mn>0.10</mn></mrow><annotation encoding="application/x-tex">q=0.10</annotation></semantics></math>, eight draws give about a 57% chance and sixteen give about an 81% chance. The value of <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>q</mi></mrow><annotation encoding="application/x-tex">q</annotation></semantics></math> is hypothetical because the useful range is unknown at the start. These probabilities describe sampling a configuration at the intended training budget. A short screening run can still eliminate one that improves late. Track which finalists improve after promotion to judge whether your screening budget was long enough. <a href="https://jmlr.org/papers/v13/bergstra12a.html">Bergstra and Bengio on random search</a>.</p>
+<h3 id="resume-a-promoted-trial-from-the-correct-epoch">Resume a promoted trial from the correct epoch</h3>
+<p>Suppose a trial's best validation loss was 0.42 at epoch 2 and its loss was 0.43 at epoch 3. Keep epoch 2 as the best checkpoint so far and save a separate training checkpoint at epoch 3. The promoted trial resumes the epoch 3 model, optimizer, and scheduler, if used, and starts at epoch 4. Loading epoch 2 would give the trial only four effective epochs by the end of its extra two-epoch allocation. For an exact replay, save the random state and any explicit data loader generator state as well. <a href="https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html">Saving general checkpoints in PyTorch</a>.</p>
 <h2 id="record-what-you-need-to-repeat-a-trial">Record what you need to repeat a trial</h2>
 <p>Save optimizer settings, seed, data split, epoch count, per-epoch metrics, and data or code versions. When changing batch size as well as learning rate, record optimizer steps. An epoch at batch size 64 makes almost twice as many updates as one at batch size 128 on the same images. Decide whether to compare at equal passes through the data or equal update counts. To compare runtime, also record the environment and device load.</p>
 <h2 id="select-the-final-configuration-on-validation">Select the final configuration on validation</h2>
@@ -135,19 +153,19 @@
         <div class="footer-content">
             <div class="footer-links">
                 <a href="mailto:binhphan77373@gmail.com" aria-label="Email">
-                    <img src="../../assets/images/communication.png" class="footer-icon" alt="Email"> Email
+                    <img src="../../assets/images/communication.png" class="footer-icon" width="18" height="18" loading="lazy" alt="Email"> Email
                 </a>
                 <a href="https://www.linkedin.com/in/prog1405/" target="_blank" rel="noopener" aria-label="LinkedIn">
-                    <img src="../../assets/images/linkedin.png" class="footer-icon" alt="LinkedIn"> LinkedIn
+                    <img src="../../assets/images/linkedin.png" class="footer-icon" width="18" height="18" loading="lazy" alt="LinkedIn"> LinkedIn
                 </a>
                 <a href="https://github.com/binhphan77373" target="_blank" rel="noopener" aria-label="GitHub">
-                    <img src="../../assets/images/github.png" class="footer-icon" alt="GitHub"> GitHub
+                    <img src="../../assets/images/github.png" class="footer-icon" width="18" height="18" loading="lazy" alt="GitHub"> GitHub
                 </a>
                 <a href="../../assets/pdf/CV_Phan_Binh_2025.pdf" target="_blank" rel="noopener" aria-label="Download CV">
-                    <img src="../../assets/images/cv.png" class="footer-icon" alt="CV"> CV
+                    <img src="../../assets/images/cv.png" class="footer-icon" width="18" height="18" loading="lazy" alt="CV"> CV
                 </a>
                 <a href="https://scholar.google.com/citations?user=cz7kL2oAAAAJ&amp;hl=vi" target="_blank" rel="noopener" aria-label="Google Scholar">
-                    <img src="../../assets/images/scholar.svg" class="footer-icon" alt=""> Google Scholar
+                    <img src="../../assets/images/scholar.svg" class="footer-icon" width="18" height="18" loading="lazy" alt=""> Google Scholar
                 </a>
             </div>
             <p class="footer-credit">Theme inspired by <a href="https://jonbarron.info/" target="_blank" rel="noopener">Jon Barron</a></p>

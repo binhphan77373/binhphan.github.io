@@ -12,12 +12,21 @@
     <meta property="og:type" content="article">
     <link rel="stylesheet" href="../../assets/css/reset.css">
     <link rel="stylesheet" href="../../assets/css/stylesheet.css?v=c6a2850896c5">
-    <link rel="stylesheet" href="../../assets/css/blog.css?v=d53bae41420e">
+    <link rel="stylesheet" href="../../assets/css/blog.css?v=b71c9acbcb5c">
     <link rel="icon" href="../../assets/images/dut.png">
-    <script src="../../assets/js/blog.js?v=240d65bcf8b8" defer></script>
+    <script src="../../assets/js/blog.js?v=163db3439fa2" defer></script>
     <title>When Pruning and Sparsity Make a Model Smaller | Tech Blog</title>
 </head>
 <body class="body blog-page">
+    <script>
+        // Runs before the first paint so the saved theme and search box never flash in late.
+        document.body.classList.add('blog-js');
+        try {
+            if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+        } catch {
+            // Storage is blocked; keep the light theme.
+        }
+    </script>
     <a href="#blog-content" class="blog-skip">Skip to content</a>
     <header>
         <nav class="navigation" aria-label="Main navigation">
@@ -53,9 +62,14 @@
                                 <li><a href="#measure-sparsity-in-a-pytorch-layer">Measure sparsity in a PyTorch layer</a></li>
                                 <li><a href="#inspect-the-mask-and-saved-weights">Inspect the mask and saved weights</a></li>
                                 <li><a href="#evaluate-three-pruning-levels">Evaluate three pruning levels</a></li>
+                                <li><a href="#rebuild-two-convolutions-with-fewer-channels">Rebuild two convolutions with fewer channels</a></li>
                             </ol>
                         </nav>
                     </details>
+                    <script>
+                        // Collapse on small screens before the first paint to avoid a layout shift.
+                        if (matchMedia('(max-width: 820px)').matches) document.querySelector('.blog-toc details').open = false;
+                    </script>
                 </aside>
                 <div class="blog-reading">
 <p>Pruning creates sparsity by setting individual weights to zero or removing groups of parameters. A simple approach ranks weights by absolute value and removes the smallest. Use validation data to learn how much sparsity the model can tolerate before quality drops significantly.</p>
@@ -75,7 +89,7 @@
 <span class="tok-n">prune</span><span class="tok-o">.</span><span class="tok-n">l1_unstructured</span><span class="tok-p">(</span><span class="tok-n">layer</span><span class="tok-p">,</span> <span class="tok-n">name</span><span class="tok-o">=</span><span class="tok-s2">&quot;weight&quot;</span><span class="tok-p">,</span> <span class="tok-n">amount</span><span class="tok-o">=</span><span class="tok-mf">0.30</span><span class="tok-p">)</span>
 <span class="tok-nb">print</span><span class="tok-p">(</span><span class="tok-s2">&quot;Sparsity:&quot;</span><span class="tok-p">,</span> <span class="tok-p">(</span><span class="tok-n">layer</span><span class="tok-o">.</span><span class="tok-n">weight</span> <span class="tok-o">==</span> <span class="tok-mi">0</span><span class="tok-p">)</span><span class="tok-o">.</span><span class="tok-n">float</span><span class="tok-p">()</span><span class="tok-o">.</span><span class="tok-n">mean</span><span class="tok-p">()</span><span class="tok-o">.</span><span class="tok-n">item</span><span class="tok-p">())</span>
 <span class="tok-n">prune</span><span class="tok-o">.</span><span class="tok-n">remove</span><span class="tok-p">(</span><span class="tok-n">layer</span><span class="tok-p">,</span> <span class="tok-s2">&quot;weight&quot;</span><span class="tok-p">)</span>
-<span class="tok-nb">print</span><span class="tok-p">(</span><span class="tok-s2">&quot;Shape sau pruning:&quot;</span><span class="tok-p">,</span> <span class="tok-nb">tuple</span><span class="tok-p">(</span><span class="tok-n">layer</span><span class="tok-o">.</span><span class="tok-n">weight</span><span class="tok-o">.</span><span class="tok-n">shape</span><span class="tok-p">))</span>
+<span class="tok-nb">print</span><span class="tok-p">(</span><span class="tok-s2">&quot;Shape after pruning:&quot;</span><span class="tok-p">,</span> <span class="tok-nb">tuple</span><span class="tok-p">(</span><span class="tok-n">layer</span><span class="tok-o">.</span><span class="tok-n">weight</span><span class="tok-o">.</span><span class="tok-n">shape</span><span class="tok-p">))</span>
 </code></pre></figure><p><code>prune.remove</code> folds the mask into the weights and keeps the zeros it created. If you fine-tune while preserving the pruned positions, keep the mask through the end of training. <a href="https://docs.pytorch.org/tutorials/intermediate/pruning_tutorial.html">PyTorch pruning tutorial</a>.</p>
 <p>Try 10%, 30%, and 50% sparsity starting from the same checkpoint. Measure macro-F1, file size, and p95. For unstructured pruning, check whether the runtime actually uses sparse storage and kernels before attributing a speed change to the zeros.</p>
 <h2 id="inspect-the-mask-and-saved-weights">Inspect the mask and saved weights</h2>
@@ -93,6 +107,76 @@
 <p>The first output contains entries for the original weights and their mask. The second contains <code>weight</code> with 512 elements. Repeat with 70% pruning and compare the number of zeros before and after folding the mask. The zero fraction rises while the dense tensor still contains 512 values.</p>
 <h2 id="evaluate-three-pruning-levels">Evaluate three pruning levels</h2>
 <p>Start each pruning level from the same checkpoint and keep a fourth, unmodified copy as the baseline. Compare per-class F1, zero count, and actual file size on the validation experiment. If you need faster inference with dense kernels, try channel pruning and rebuild the affected layers with matching shapes. Rerun inference checks and measure on the same device. A sparse model without suitable kernels can still execute every multiply.</p>
+<h2 id="rebuild-two-convolutions-with-fewer-channels">Rebuild two convolutions with fewer channels</h2>
+<p>Save this example beside <code>train.py</code> and <code>fashion-cnn.pt</code> from the <a href="../build-train-model/">CNN training tutorial</a>. Rank the first layer's filters by the sum of their absolute weights. Keep 12 channels and copy the same indices along the input dimension of the second convolution. The later layers still receive 32 channels. <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html">PyTorch Conv2d weight layout</a>.</p>
+<figure class="blog-code"><figcaption>python <button class="blog-copy" type="button" hidden>Copy</button></figcaption><pre tabindex="0"><code class="language-python"><span class="tok-kn">from</span><span class="tok-w"> </span><span class="tok-nn">copy</span><span class="tok-w"> </span><span class="tok-kn">import</span> <span class="tok-n">deepcopy</span>
+
+<span class="tok-kn">import</span><span class="tok-w"> </span><span class="tok-nn">torch</span>
+<span class="tok-kn">from</span><span class="tok-w"> </span><span class="tok-nn">torch</span><span class="tok-w"> </span><span class="tok-kn">import</span> <span class="tok-n">nn</span>
+
+<span class="tok-kn">from</span><span class="tok-w"> </span><span class="tok-nn">train</span><span class="tok-w"> </span><span class="tok-kn">import</span> <span class="tok-n">make_model</span>
+
+<span class="tok-n">dense</span> <span class="tok-o">=</span> <span class="tok-n">make_model</span><span class="tok-p">()</span>
+<span class="tok-n">dense</span><span class="tok-o">.</span><span class="tok-n">load_state_dict</span><span class="tok-p">(</span><span class="tok-n">torch</span><span class="tok-o">.</span><span class="tok-n">load</span><span class="tok-p">(</span><span class="tok-s2">&quot;fashion-cnn.pt&quot;</span><span class="tok-p">,</span> <span class="tok-n">map_location</span><span class="tok-o">=</span><span class="tok-s2">&quot;cpu&quot;</span><span class="tok-p">,</span> <span class="tok-n">weights_only</span><span class="tok-o">=</span><span class="tok-kc">True</span><span class="tok-p">))</span>
+<span class="tok-n">dense</span><span class="tok-o">.</span><span class="tok-n">eval</span><span class="tok-p">()</span>
+<span class="tok-n">scores</span> <span class="tok-o">=</span> <span class="tok-n">dense</span><span class="tok-p">[</span><span class="tok-mi">0</span><span class="tok-p">]</span><span class="tok-o">.</span><span class="tok-n">weight</span><span class="tok-o">.</span><span class="tok-n">detach</span><span class="tok-p">()</span><span class="tok-o">.</span><span class="tok-n">abs</span><span class="tok-p">()</span><span class="tok-o">.</span><span class="tok-n">sum</span><span class="tok-p">(</span><span class="tok-n">dim</span><span class="tok-o">=</span><span class="tok-p">(</span><span class="tok-mi">1</span><span class="tok-p">,</span> <span class="tok-mi">2</span><span class="tok-p">,</span> <span class="tok-mi">3</span><span class="tok-p">))</span>
+<span class="tok-n">keep</span> <span class="tok-o">=</span> <span class="tok-n">scores</span><span class="tok-o">.</span><span class="tok-n">topk</span><span class="tok-p">(</span><span class="tok-mi">12</span><span class="tok-p">)</span><span class="tok-o">.</span><span class="tok-n">indices</span><span class="tok-o">.</span><span class="tok-n">sort</span><span class="tok-p">()</span><span class="tok-o">.</span><span class="tok-n">values</span>
+<span class="tok-n">removed</span> <span class="tok-o">=</span> <span class="tok-n">torch</span><span class="tok-o">.</span><span class="tok-n">ones</span><span class="tok-p">(</span><span class="tok-mi">16</span><span class="tok-p">,</span> <span class="tok-n">dtype</span><span class="tok-o">=</span><span class="tok-n">torch</span><span class="tok-o">.</span><span class="tok-n">bool</span><span class="tok-p">)</span>
+<span class="tok-n">removed</span><span class="tok-p">[</span><span class="tok-n">keep</span><span class="tok-p">]</span> <span class="tok-o">=</span> <span class="tok-kc">False</span>
+
+<span class="tok-n">smaller</span> <span class="tok-o">=</span> <span class="tok-n">deepcopy</span><span class="tok-p">(</span><span class="tok-n">dense</span><span class="tok-p">)</span>
+<span class="tok-n">smaller</span><span class="tok-p">[</span><span class="tok-mi">0</span><span class="tok-p">]</span> <span class="tok-o">=</span> <span class="tok-n">nn</span><span class="tok-o">.</span><span class="tok-n">Conv2d</span><span class="tok-p">(</span><span class="tok-mi">1</span><span class="tok-p">,</span> <span class="tok-mi">12</span><span class="tok-p">,</span> <span class="tok-mi">3</span><span class="tok-p">,</span> <span class="tok-n">padding</span><span class="tok-o">=</span><span class="tok-mi">1</span><span class="tok-p">)</span>
+<span class="tok-n">smaller</span><span class="tok-p">[</span><span class="tok-mi">3</span><span class="tok-p">]</span> <span class="tok-o">=</span> <span class="tok-n">nn</span><span class="tok-o">.</span><span class="tok-n">Conv2d</span><span class="tok-p">(</span><span class="tok-mi">12</span><span class="tok-p">,</span> <span class="tok-mi">32</span><span class="tok-p">,</span> <span class="tok-mi">3</span><span class="tok-p">,</span> <span class="tok-n">padding</span><span class="tok-o">=</span><span class="tok-mi">1</span><span class="tok-p">)</span>
+<span class="tok-n">smaller</span><span class="tok-o">.</span><span class="tok-n">eval</span><span class="tok-p">()</span>
+
+<span class="tok-k">with</span> <span class="tok-n">torch</span><span class="tok-o">.</span><span class="tok-n">no_grad</span><span class="tok-p">():</span>
+    <span class="tok-n">smaller</span><span class="tok-p">[</span><span class="tok-mi">0</span><span class="tok-p">]</span><span class="tok-o">.</span><span class="tok-n">weight</span><span class="tok-o">.</span><span class="tok-n">copy_</span><span class="tok-p">(</span><span class="tok-n">dense</span><span class="tok-p">[</span><span class="tok-mi">0</span><span class="tok-p">]</span><span class="tok-o">.</span><span class="tok-n">weight</span><span class="tok-o">.</span><span class="tok-n">index_select</span><span class="tok-p">(</span><span class="tok-mi">0</span><span class="tok-p">,</span> <span class="tok-n">keep</span><span class="tok-p">))</span>
+    <span class="tok-n">smaller</span><span class="tok-p">[</span><span class="tok-mi">0</span><span class="tok-p">]</span><span class="tok-o">.</span><span class="tok-n">bias</span><span class="tok-o">.</span><span class="tok-n">copy_</span><span class="tok-p">(</span><span class="tok-n">dense</span><span class="tok-p">[</span><span class="tok-mi">0</span><span class="tok-p">]</span><span class="tok-o">.</span><span class="tok-n">bias</span><span class="tok-o">.</span><span class="tok-n">index_select</span><span class="tok-p">(</span><span class="tok-mi">0</span><span class="tok-p">,</span> <span class="tok-n">keep</span><span class="tok-p">))</span>
+    <span class="tok-n">smaller</span><span class="tok-p">[</span><span class="tok-mi">3</span><span class="tok-p">]</span><span class="tok-o">.</span><span class="tok-n">weight</span><span class="tok-o">.</span><span class="tok-n">copy_</span><span class="tok-p">(</span><span class="tok-n">dense</span><span class="tok-p">[</span><span class="tok-mi">3</span><span class="tok-p">]</span><span class="tok-o">.</span><span class="tok-n">weight</span><span class="tok-o">.</span><span class="tok-n">index_select</span><span class="tok-p">(</span><span class="tok-mi">1</span><span class="tok-p">,</span> <span class="tok-n">keep</span><span class="tok-p">))</span>
+    <span class="tok-n">smaller</span><span class="tok-p">[</span><span class="tok-mi">3</span><span class="tok-p">]</span><span class="tok-o">.</span><span class="tok-n">bias</span><span class="tok-o">.</span><span class="tok-n">copy_</span><span class="tok-p">(</span><span class="tok-n">dense</span><span class="tok-p">[</span><span class="tok-mi">3</span><span class="tok-p">]</span><span class="tok-o">.</span><span class="tok-n">bias</span><span class="tok-p">)</span>
+
+    <span class="tok-n">batch</span> <span class="tok-o">=</span> <span class="tok-n">torch</span><span class="tok-o">.</span><span class="tok-n">rand</span><span class="tok-p">(</span><span class="tok-mi">2</span><span class="tok-p">,</span> <span class="tok-mi">1</span><span class="tok-p">,</span> <span class="tok-mi">28</span><span class="tok-p">,</span> <span class="tok-mi">28</span><span class="tok-p">)</span>
+    <span class="tok-n">masked_features</span> <span class="tok-o">=</span> <span class="tok-n">dense</span><span class="tok-p">[:</span><span class="tok-mi">3</span><span class="tok-p">](</span><span class="tok-n">batch</span><span class="tok-p">)</span>
+    <span class="tok-n">masked_features</span><span class="tok-p">[:,</span> <span class="tok-n">removed</span><span class="tok-p">]</span> <span class="tok-o">=</span> <span class="tok-mi">0</span>
+    <span class="tok-n">torch</span><span class="tok-o">.</span><span class="tok-n">testing</span><span class="tok-o">.</span><span class="tok-n">assert_close</span><span class="tok-p">(</span><span class="tok-n">smaller</span><span class="tok-p">(</span><span class="tok-n">batch</span><span class="tok-p">),</span> <span class="tok-n">dense</span><span class="tok-p">[</span><span class="tok-mi">3</span><span class="tok-p">:](</span><span class="tok-n">masked_features</span><span class="tok-p">))</span>
+
+<span class="tok-k">for</span> <span class="tok-n">network</span> <span class="tok-ow">in</span> <span class="tok-p">(</span><span class="tok-n">dense</span><span class="tok-p">,</span> <span class="tok-n">smaller</span><span class="tok-p">):</span>
+    <span class="tok-nb">print</span><span class="tok-p">(</span><span class="tok-nb">sum</span><span class="tok-p">(</span><span class="tok-n">parameter</span><span class="tok-o">.</span><span class="tok-n">numel</span><span class="tok-p">()</span> <span class="tok-k">for</span> <span class="tok-n">parameter</span> <span class="tok-ow">in</span> <span class="tok-n">network</span><span class="tok-o">.</span><span class="tok-n">parameters</span><span class="tok-p">()))</span>
+</code></pre></figure><p>The parameter count falls from 20,490 to 19,298. The assertion compares the rebuilt CNN with a reference that zeros the same channels before the second convolution. After verifying that the slices match, compare quality against the original dense CNN on validation data. The final linear layer still accounts for most parameters in this example.</p>
+<h3 id="count-the-work-saved-by-pruning-a-channel">Count the work saved by pruning a channel</h3>
+<p>For an ungrouped convolution, count one multiply-accumulate (MAC) for each weight used at each output position. With output dimensions <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>H</mi><mi>o</mi></msub><mo>&#x0002C;</mo><msub><mi>W</mi><mi>o</mi></msub></mrow><annotation encoding="application/x-tex">H_o,W_o</annotation></semantics></math>, channel counts <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>C</mi><mi>i</mi></msub><mo>&#x0002C;</mo><msub><mi>C</mi><mi>o</mi></msub></mrow><annotation encoding="application/x-tex">C_i,C_o</annotation></semantics></math>, and kernel dimensions <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>K</mi><mi>h</mi></msub><mo>&#x0002C;</mo><msub><mi>K</mi><mi>w</mi></msub></mrow><annotation encoding="application/x-tex">K_h,K_w</annotation></semantics></math>, the dense estimate per image is</p>
+<div class="math-block" tabindex="0"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">A</mi><mi mathvariant="normal">C</mi><mi mathvariant="normal">s</mi></mrow><mo>&#x0003D;</mo><msub><mi>H</mi><mi>o</mi></msub><msub><mi>W</mi><mi>o</mi></msub><msub><mi>C</mi><mi>o</mi></msub><msub><mi>C</mi><mi>i</mi></msub><msub><mi>K</mi><mi>h</mi></msub><msub><mi>K</mi><mi>w</mi></msub></mrow><annotation encoding="application/x-tex">\mathrm{MACs}=H_o W_o C_o C_i K_h K_w</annotation></semantics></math></div><div class="blog-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th style="text-align:right">Original MACs</th>
+<th style="text-align:right">MACs after channel pruning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>First convolution, 28 × 28 output</td>
+<td style="text-align:right">112,896</td>
+<td style="text-align:right">84,672</td>
+</tr>
+<tr>
+<td>Second convolution, 14 × 14 output</td>
+<td style="text-align:right">903,168</td>
+<td style="text-align:right">677,376</td>
+</tr>
+<tr>
+<td>Linear classifier</td>
+<td style="text-align:right">15,680</td>
+<td style="text-align:right">15,680</td>
+</tr>
+<tr>
+<td>Total</td>
+<td style="text-align:right">1,031,744</td>
+<td style="text-align:right">777,728</td>
+</tr>
+</tbody>
+</table></div>
+<p>This estimate leaves out bias, activations, and pooling. The rebuilt model removes about 5.8% of parameters and 24.6% of the listed MACs because each convolution weight is used at many spatial positions. Compare measured latency as well. Channel widths can affect which kernel the runtime selects, so latency can change by a different proportion. <a href="../model-optimization/">Measuring end-to-end latency</a>.</p>
                 </div>
             </div>
         </article>
@@ -111,19 +195,19 @@
         <div class="footer-content">
             <div class="footer-links">
                 <a href="mailto:binhphan77373@gmail.com" aria-label="Email">
-                    <img src="../../assets/images/communication.png" class="footer-icon" alt="Email"> Email
+                    <img src="../../assets/images/communication.png" class="footer-icon" width="18" height="18" loading="lazy" alt="Email"> Email
                 </a>
                 <a href="https://www.linkedin.com/in/prog1405/" target="_blank" rel="noopener" aria-label="LinkedIn">
-                    <img src="../../assets/images/linkedin.png" class="footer-icon" alt="LinkedIn"> LinkedIn
+                    <img src="../../assets/images/linkedin.png" class="footer-icon" width="18" height="18" loading="lazy" alt="LinkedIn"> LinkedIn
                 </a>
                 <a href="https://github.com/binhphan77373" target="_blank" rel="noopener" aria-label="GitHub">
-                    <img src="../../assets/images/github.png" class="footer-icon" alt="GitHub"> GitHub
+                    <img src="../../assets/images/github.png" class="footer-icon" width="18" height="18" loading="lazy" alt="GitHub"> GitHub
                 </a>
                 <a href="../../assets/pdf/CV_Phan_Binh_2025.pdf" target="_blank" rel="noopener" aria-label="Download CV">
-                    <img src="../../assets/images/cv.png" class="footer-icon" alt="CV"> CV
+                    <img src="../../assets/images/cv.png" class="footer-icon" width="18" height="18" loading="lazy" alt="CV"> CV
                 </a>
                 <a href="https://scholar.google.com/citations?user=cz7kL2oAAAAJ&amp;hl=vi" target="_blank" rel="noopener" aria-label="Google Scholar">
-                    <img src="../../assets/images/scholar.svg" class="footer-icon" alt=""> Google Scholar
+                    <img src="../../assets/images/scholar.svg" class="footer-icon" width="18" height="18" loading="lazy" alt=""> Google Scholar
                 </a>
             </div>
             <p class="footer-credit">Theme inspired by <a href="https://jonbarron.info/" target="_blank" rel="noopener">Jon Barron</a></p>

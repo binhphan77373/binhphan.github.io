@@ -4,6 +4,8 @@
     --blog-border: #cbd8e5;
     --blog-surface: #fff;
     --blog-tint: #edf4fc;
+    --blog-list-divider: #e1e9f2;
+    --blog-list-shadow: 0 3px 12px rgb(26 56 92 / 5%);
     --blog-code-background: #eef2f7;
     --syntax-background: #f0f2f3;
     --syntax-text: #152b3b;
@@ -19,6 +21,8 @@
     --blog-border: #405167;
     --blog-surface: #1a2331;
     --blog-tint: #1e3047;
+    --blog-list-divider: #324154;
+    --blog-list-shadow: 0 3px 12px rgb(0 0 0 / 16%);
     --blog-code-background: #171f2b;
     --syntax-background: var(--blog-code-background);
     --syntax-text: #e1ebf5;
@@ -45,6 +49,11 @@
 
 .blog-skip:focus {
     transform: none;
+}
+
+/* A transparent button would still catch taps and focus over the content. */
+.blog-page .back-to-top:not(.show) {
+    visibility: hidden;
 }
 
 .blog-main {
@@ -100,6 +109,8 @@
 .blog-catalog {
     display: grid;
     grid-template-columns: minmax(11.75rem, 13.25rem) minmax(0, 1fr);
+    /* The topics column spans both rows; 1fr keeps its extra height out of the search row. */
+    grid-template-rows: auto 1fr;
     grid-template-areas: "topics search" "topics articles";
     column-gap: clamp(1.25rem, 3vw, 2rem);
     align-items: start;
@@ -156,41 +167,88 @@
 .blog-search {
     grid-area: search;
     display: grid;
-    gap: 0.35rem;
-    margin-bottom: 1.25rem;
+    gap: 0.5rem;
+    margin-bottom: clamp(1.5rem, 3vw, 2rem);
 }
 
-.blog-search-heading,
-.blog-search-controls {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.5rem;
+.blog-page:not(.blog-js) .blog-search {
+    display: none;
 }
 
 .blog-search-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
     align-items: baseline;
+    gap: 0.125rem 0.75rem;
 }
 
 .blog-search label {
     font-weight: 700;
 }
 
+.blog-search-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.25rem 0.375rem 0.25rem 0.9rem;
+    border: 1px solid var(--blog-border);
+    border-radius: 0.875rem;
+    background: var(--blog-surface);
+    box-shadow: var(--blog-list-shadow);
+}
+
+.blog-search-controls:focus-within {
+    outline: 2px solid var(--blog-link);
+    outline-offset: 2px;
+}
+
+.blog-search-icon {
+    position: relative;
+    flex: 0 0 1.125rem;
+    height: 1.125rem;
+}
+
+.blog-search-icon::before,
+.blog-search-icon::after {
+    content: '';
+    position: absolute;
+}
+
+.blog-search-icon::before {
+    inset: 0.05rem 0.25rem 0.25rem 0.05rem;
+    border: 2px solid var(--blog-muted);
+    border-radius: 50%;
+}
+
+.blog-search-icon::after {
+    top: 0.69rem;
+    left: 0.73rem;
+    width: 0.47rem;
+    border-top: 2px solid var(--blog-muted);
+    transform-origin: left center;
+    transform: rotate(45deg);
+}
+
 .blog-search input,
 .blog-search button {
     min-height: 44px;
     box-sizing: border-box;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--blog-border);
-    border-radius: 0.5rem;
-    background: var(--blog-surface);
+    border: 0;
     font: inherit;
 }
 
 .blog-search input {
     flex: 1;
     min-width: 0;
+    padding: 0 0.25rem 0 0;
+    background: transparent;
     color: inherit;
     font-size: 1rem;
+}
+
+.blog-search input:focus {
+    outline: none;
 }
 
 .blog-search input::-webkit-search-cancel-button {
@@ -198,12 +256,22 @@
 }
 
 .blog-search button {
+    padding: 0 0.75rem;
+    border-radius: 0.625rem;
+    background: var(--blog-tint);
     color: var(--blog-link);
+    font-size: 0.875rem;
+    font-weight: 700;
     cursor: pointer;
 }
 
 .blog-search button:hover {
-    background: var(--blog-tint);
+    text-decoration: underline;
+}
+
+.blog-search button:focus-visible {
+    outline: 2px solid var(--blog-link);
+    outline-offset: -2px;
 }
 
 .blog-search input::placeholder,
@@ -213,6 +281,7 @@
 
 .blog-search output {
     font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
@@ -224,55 +293,72 @@
 .blog-library {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
+    gap: clamp(1.5rem, 3vw, 2.25rem);
 }
 
-.blog-group,
+.blog-posts,
 .blog-no-results {
     border: 1px solid var(--blog-border);
-    border-radius: 0.75rem;
+    border-radius: 1rem;
     background: var(--blog-surface);
+    box-shadow: var(--blog-list-shadow);
 }
 
 .blog-group {
-    overflow: hidden;
+    --blog-row-inset: clamp(0.65rem, 2vw, 1rem);
+    scroll-margin-block-start: 1rem;
 }
 
-.blog-group:target {
+.blog-group:target .blog-posts {
     border-color: var(--blog-link);
 }
 
 .blog-group-header {
-    padding: 0.875rem 1.125rem;
-    background: var(--blog-tint);
+    margin-bottom: 0.75rem;
+    padding-inline-start: calc(var(--blog-row-inset) + 0.125rem);
+    border-inline-start: 3px solid var(--blog-link);
+}
+
+.blog-group-header h2 {
+    font-size: clamp(1.1875rem, 2vw, 1.375rem);
+    line-height: 1.3;
 }
 
 .blog-group-header p,
 .blog-post-link p {
     color: var(--blog-muted);
     line-height: 1.5;
+    text-wrap: pretty;
 }
 
 .blog-group-header p {
-    margin-top: 0.2rem;
+    margin-top: 0.25rem;
 }
 
 .blog-posts {
     margin: 0;
-    padding: 0;
+    padding: 0.25rem;
     list-style: none;
 }
 
 .blog-posts li {
     margin: 0;
-    border-top: 1px solid var(--blog-border);
+}
+
+.blog-posts li:not([hidden]) ~ li:not([hidden]) {
+    border-top: 1px solid var(--blog-list-divider);
 }
 
 .blog-main .blog-post-link {
-    display: block;
-    padding: 0.8rem 1.125rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.25rem clamp(0.625rem, 2vw, 1.125rem);
+    padding: 0.8rem var(--blog-row-inset);
+    border-radius: 0.75rem;
     line-height: 1.45;
     text-decoration: none;
+    transition: background-color 150ms ease;
 }
 
 .blog-post-link:hover,
@@ -297,38 +383,50 @@
     font-size: 1rem;
 }
 
+.blog-post-link strong,
 .blog-post-link p {
-    margin-top: 0.2rem;
+    grid-column: 1;
+}
+
+.blog-post-arrow {
+    display: grid;
+    place-items: center;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    width: clamp(1.75rem, 4vw, 2rem);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--blog-tint);
+}
+
+.blog-post-arrow::after {
+    content: '';
+    width: 0.43rem;
+    height: 0.43rem;
+    border-top: 2px solid var(--blog-link);
+    border-right: 2px solid var(--blog-link);
+    transform: translateX(-1px) rotate(45deg);
+}
+
+.blog-post-link:hover .blog-post-arrow,
+.blog-post-link:focus-visible .blog-post-arrow {
+    background: var(--blog-link);
+}
+
+.blog-post-link:hover .blog-post-arrow::after,
+.blog-post-link:focus-visible .blog-post-arrow::after {
+    border-color: var(--blog-surface);
 }
 
 .blog-no-results {
-    padding: 1rem 1.125rem;
+    padding: 1.5rem 1rem;
+    color: var(--blog-muted);
+    text-align: center;
 }
 
-.blog-roadmap {
-    margin-top: 2rem;
-    padding: 0.75rem 1rem;
-    border: 1px solid var(--blog-border);
-    border-radius: 0.75rem;
-    background: var(--blog-surface);
-}
-
-.blog-roadmap summary,
 .blog-toc summary {
     cursor: pointer;
     font-weight: 700;
-}
-
-.blog-roadmap-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
-    padding-block: 0.875rem;
-}
-
-.blog-roadmap-grid ul {
-    padding-left: 1rem;
-    list-style: disc;
 }
 
 .blog-article-header {
@@ -390,6 +488,11 @@
     padding-left: 0.85rem;
 }
 
+.blog-reading :is(p, li) {
+    text-align: justify;
+    hyphens: auto;
+}
+
 .blog-reading p {
     margin: 0 0 1rem;
 }
@@ -425,6 +528,7 @@
     padding: 0.12em 0.25em;
     border-radius: 0.25em;
     background: var(--blog-code-background);
+    hyphens: none;
 }
 
 .blog-code,
@@ -568,7 +672,13 @@
 @media (max-width: 820px) {
     .blog-catalog {
         grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
         grid-template-areas: "search" "topics" "articles";
+    }
+
+    /* Show results right under the search box instead of below the topic chips. */
+    .blog-catalog[data-searching] .blog-topics {
+        display: none;
     }
 
     .blog-topics {
@@ -607,10 +717,15 @@
         position: static;
         max-height: none;
     }
+
+    /* Justified text leaves wide gaps between words in a narrow column. */
+    .blog-reading :is(p, li) {
+        text-align: start;
+    }
 }
 
-@media (max-width: 640px) {
-    .blog-roadmap-grid {
-        grid-template-columns: minmax(0, 1fr);
+@media (prefers-reduced-motion: reduce) {
+    html:has(> .blog-page) {
+        scroll-behavior: auto;
     }
 }

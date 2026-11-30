@@ -12,12 +12,21 @@
     <meta property="og:type" content="article">
     <link rel="stylesheet" href="../../assets/css/reset.css">
     <link rel="stylesheet" href="../../assets/css/stylesheet.css?v=c6a2850896c5">
-    <link rel="stylesheet" href="../../assets/css/blog.css?v=d53bae41420e">
+    <link rel="stylesheet" href="../../assets/css/blog.css?v=b71c9acbcb5c">
     <link rel="icon" href="../../assets/images/dut.png">
-    <script src="../../assets/js/blog.js?v=240d65bcf8b8" defer></script>
+    <script src="../../assets/js/blog.js?v=163db3439fa2" defer></script>
     <title>Splitting Fashion-MNIST and Checking Your Batches | Tech Blog</title>
 </head>
 <body class="body blog-page">
+    <script>
+        // Runs before the first paint so the saved theme and search box never flash in late.
+        document.body.classList.add('blog-js');
+        try {
+            if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+        } catch {
+            // Storage is blocked; keep the light theme.
+        }
+    </script>
     <a href="#blog-content" class="blog-skip">Skip to content</a>
     <header>
         <nav class="navigation" aria-label="Main navigation">
@@ -55,6 +64,10 @@
                             </ol>
                         </nav>
                     </details>
+                    <script>
+                        // Collapse on small screens before the first paint to avoid a layout shift.
+                        if (matchMedia('(max-width: 820px)').matches) document.querySelector('.blog-toc details').open = false;
+                    </script>
                 </aside>
                 <div class="blog-reading">
 <p>Your data determines what an evaluation measures. Fashion-MNIST contains 60,000 training images and 10,000 test images. All are 28 × 28 grayscale images drawn from ten clothing classes. We keep the original test set and set aside 6,000 of the training images for validation. <a href="https://github.com/zalandoresearch/fashion-mnist">The Fashion-MNIST dataset</a>.</p>
@@ -65,6 +78,10 @@
 <h2 id="distinguish-pixel-scaling-from-standardization">Distinguish pixel scaling from standardization</h2>
 <p>The validation and test transforms in this example only scale pixels from [0, 255] to [0, 1]. A pixel value of 128 becomes approximately 0.502. If a model also requires standardization, use mean <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>&#x003BC;</mi><mi>c</mi></msub></mrow><annotation encoding="application/x-tex">\mu_c</annotation></semantics></math> and standard deviation <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>&#x003C3;</mi><mi>c</mi></msub></mrow><annotation encoding="application/x-tex">\sigma_c</annotation></semantics></math> for each channel <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>c</mi></mrow><annotation encoding="application/x-tex">c</annotation></semantics></math>. When you estimate these statistics yourself, compute them on training data and reuse the same values for validation, test, and inference. For a pretrained backbone, follow the input conventions shipped with its weights.</p>
 <div class="math-block" tabindex="0"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>x</mi><mrow><mo stretchy="false">[</mo><mn>0</mn><mo>&#x0002C;</mo><mn>1</mn><mo stretchy="false">]</mo></mrow></msub><mo>&#x0003D;</mo><mfrac><mrow><msub><mi>x</mi><mrow><mrow><mi mathvariant="normal">u</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">t</mi><mn>8</mn></mrow></mrow></msub></mrow><mrow><mn>255</mn></mrow></mfrac><mo>&#x0002C;</mo><mspace width="2em" /><msubsup><mi>x</mi><mi>c</mi><mi>&#x02032;</mi></msubsup><mo>&#x0003D;</mo><mfrac><mrow><msub><mi>x</mi><mi>c</mi></msub><mo>&#x02212;</mo><msub><mi>&#x003BC;</mi><mi>c</mi></msub></mrow><mrow><msub><mi>&#x003C3;</mi><mi>c</mi></msub></mrow></mfrac></mrow><annotation encoding="application/x-tex">x_{[0,1]} = \frac{x_{\mathrm{uint8}}}{255}, \qquad x&#x27;_c = \frac{x_c-\mu_c}{\sigma_c}</annotation></semantics></math></div><p>Choose augmentations that preserve the label. Flipping a shoe image horizontally leaves the class intact, while flipping text can alter what the model needs to recognize. For detection or segmentation, transform bounding boxes or masks together with the image. Save the index lists or split version when the dataset can change. The example seed reproduces the index order for the same source dataset, but training results can still vary across devices and software versions. <a href="https://docs.pytorch.org/docs/stable/notes/randomness.html">PyTorch reproducibility notes</a>.</p>
+<h3 id="estimate-channel-statistics-across-pixels">Estimate channel statistics across pixels</h3>
+<p>To fit one mean and standard deviation per channel, use the training split with the deterministic resize and scaling that precede standardization. For one channel, let <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>N</mi></mrow><annotation encoding="application/x-tex">N</annotation></semantics></math> count all resulting training pixels in that channel. The population statistics are</p>
+<div class="math-block" tabindex="0"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>&#x003BC;</mi><mo>&#x0003D;</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mi>N</mi></mrow></mfrac><munderover><mo>&#x02211;</mo><mrow><mi>i</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mi>N</mi></mrow></munderover><msub><mi>x</mi><mi>i</mi></msub><mo>&#x0002C;</mo><mspace width="2em" /><msup><mi>&#x003C3;</mi><mn>2</mn></msup><mo>&#x0003D;</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mi>N</mi></mrow></mfrac><munderover><mo>&#x02211;</mo><mrow><mi>i</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mi>N</mi></mrow></munderover><mo stretchy="false">&#x00028;</mo><msub><mi>x</mi><mi>i</mi></msub><mo>&#x02212;</mo><mi>&#x003BC;</mi><msup><mo stretchy="false">&#x00029;</mo><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\mu=\frac{1}{N}\sum_{i=1}^{N}x_i,\qquad
+\sigma^2=\frac{1}{N}\sum_{i=1}^{N}(x_i-\mu)^2</annotation></semantics></math></div><p>Two equal-sized images with constant values 0.2 and 0.8 each have standard deviation zero. Across both, the mean is 0.5 and the standard deviation is 0.3 because pixel values differ between images. Averaging per-image standard deviations misses that variation. When computing statistics in batches, weight by pixel count and combine the moments across batches. Handle a constant channel explicitly because dividing by its standard deviation is undefined. <a href="https://docs.pytorch.org/vision/stable/generated/torchvision.transforms.Normalize.html">PyTorch channel-wise normalization</a>.</p>
 <h2 id="create-data-py">Create <code>data.py</code></h2>
 <p>Install <code>torch</code> and <code>torchvision</code> using the <a href="https://pytorch.org/get-started/locally/">PyTorch installation guide</a>. Load the original training set twice so random horizontal flips apply only to the training subset. <code>ToTensor</code> converts grayscale <code>uint8</code> images to <code>float32</code> tensors in [0, 1]. Use the same convention in the training and deployment articles.</p>
 <figure class="blog-code"><figcaption>python <button class="blog-copy" type="button" hidden>Copy</button></figcaption><pre tabindex="0"><code class="language-python"><span class="tok-kn">import</span><span class="tok-w"> </span><span class="tok-nn">torch</span>
@@ -117,18 +134,36 @@
 <span class="tok-k">assert</span> <span class="tok-nb">len</span><span class="tok-p">(</span><span class="tok-n">train_split</span><span class="tok-p">)</span> <span class="tok-o">==</span> <span class="tok-mi">54_000</span>
 <span class="tok-k">assert</span> <span class="tok-nb">len</span><span class="tok-p">(</span><span class="tok-n">val_split</span><span class="tok-p">)</span> <span class="tok-o">==</span> <span class="tok-mi">6_000</span>
 <span class="tok-k">assert</span> <span class="tok-nb">len</span><span class="tok-p">(</span><span class="tok-n">test</span><span class="tok-o">.</span><span class="tok-n">dataset</span><span class="tok-p">)</span> <span class="tok-o">==</span> <span class="tok-mi">10_000</span>
-<span class="tok-k">assert</span> <span class="tok-nb">set</span><span class="tok-p">(</span><span class="tok-n">train_split</span><span class="tok-o">.</span><span class="tok-n">indices</span><span class="tok-p">)</span><span class="tok-o">.</span><span class="tok-n">isdisjoint</span><span class="tok-p">(</span><span class="tok-n">val_split</span><span class="tok-o">.</span><span class="tok-n">indices</span><span class="tok-p">)</span>
+<span class="tok-n">train_indices</span><span class="tok-p">,</span> <span class="tok-n">val_indices</span> <span class="tok-o">=</span> <span class="tok-nb">set</span><span class="tok-p">(</span><span class="tok-n">train_split</span><span class="tok-o">.</span><span class="tok-n">indices</span><span class="tok-p">),</span> <span class="tok-nb">set</span><span class="tok-p">(</span><span class="tok-n">val_split</span><span class="tok-o">.</span><span class="tok-n">indices</span><span class="tok-p">)</span>
+<span class="tok-k">assert</span> <span class="tok-nb">len</span><span class="tok-p">(</span><span class="tok-n">train_indices</span><span class="tok-p">)</span> <span class="tok-o">==</span> <span class="tok-nb">len</span><span class="tok-p">(</span><span class="tok-n">train_split</span><span class="tok-p">)</span>
+<span class="tok-k">assert</span> <span class="tok-nb">len</span><span class="tok-p">(</span><span class="tok-n">val_indices</span><span class="tok-p">)</span> <span class="tok-o">==</span> <span class="tok-nb">len</span><span class="tok-p">(</span><span class="tok-n">val_split</span><span class="tok-p">)</span>
+<span class="tok-k">assert</span> <span class="tok-n">train_indices</span><span class="tok-o">.</span><span class="tok-n">isdisjoint</span><span class="tok-p">(</span><span class="tok-n">val_indices</span><span class="tok-p">)</span>
+<span class="tok-k">assert</span> <span class="tok-n">train_indices</span> <span class="tok-o">|</span> <span class="tok-n">val_indices</span> <span class="tok-o">==</span> <span class="tok-nb">set</span><span class="tok-p">(</span><span class="tok-nb">range</span><span class="tok-p">(</span><span class="tok-nb">len</span><span class="tok-p">(</span><span class="tok-n">train_split</span><span class="tok-o">.</span><span class="tok-n">dataset</span><span class="tok-p">)))</span>
+
+<span class="tok-n">images</span><span class="tok-p">,</span> <span class="tok-n">labels</span> <span class="tok-o">=</span> <span class="tok-nb">next</span><span class="tok-p">(</span><span class="tok-nb">iter</span><span class="tok-p">(</span><span class="tok-n">validation</span><span class="tok-p">))</span>
+<span class="tok-k">assert</span> <span class="tok-n">images</span><span class="tok-o">.</span><span class="tok-n">shape</span> <span class="tok-o">==</span> <span class="tok-p">(</span><span class="tok-mi">128</span><span class="tok-p">,</span> <span class="tok-mi">1</span><span class="tok-p">,</span> <span class="tok-mi">28</span><span class="tok-p">,</span> <span class="tok-mi">28</span><span class="tok-p">)</span> <span class="tok-ow">and</span> <span class="tok-n">images</span><span class="tok-o">.</span><span class="tok-n">dtype</span> <span class="tok-o">==</span> <span class="tok-n">torch</span><span class="tok-o">.</span><span class="tok-n">float32</span>
+<span class="tok-k">assert</span> <span class="tok-n">labels</span><span class="tok-o">.</span><span class="tok-n">shape</span> <span class="tok-o">==</span> <span class="tok-p">(</span><span class="tok-mi">128</span><span class="tok-p">,)</span> <span class="tok-ow">and</span> <span class="tok-n">labels</span><span class="tok-o">.</span><span class="tok-n">dtype</span> <span class="tok-o">==</span> <span class="tok-n">torch</span><span class="tok-o">.</span><span class="tok-n">int64</span>
+<span class="tok-k">assert</span> <span class="tok-n">images</span><span class="tok-o">.</span><span class="tok-n">min</span><span class="tok-p">()</span><span class="tok-o">.</span><span class="tok-n">item</span><span class="tok-p">()</span> <span class="tok-o">&gt;=</span> <span class="tok-mi">0</span> <span class="tok-ow">and</span> <span class="tok-n">images</span><span class="tok-o">.</span><span class="tok-n">max</span><span class="tok-p">()</span><span class="tok-o">.</span><span class="tok-n">item</span><span class="tok-p">()</span> <span class="tok-o">&lt;=</span> <span class="tok-mi">1</span>
+<span class="tok-k">assert</span> <span class="tok-n">labels</span><span class="tok-o">.</span><span class="tok-n">min</span><span class="tok-p">()</span><span class="tok-o">.</span><span class="tok-n">item</span><span class="tok-p">()</span> <span class="tok-o">&gt;=</span> <span class="tok-mi">0</span> <span class="tok-ow">and</span> <span class="tok-n">labels</span><span class="tok-o">.</span><span class="tok-n">max</span><span class="tok-p">()</span><span class="tok-o">.</span><span class="tok-n">item</span><span class="tok-p">()</span> <span class="tok-o">&lt;</span> <span class="tok-mi">10</span>
+
+<span class="tok-n">image</span><span class="tok-p">,</span> <span class="tok-n">label</span> <span class="tok-o">=</span> <span class="tok-n">val_split</span><span class="tok-p">[</span><span class="tok-mi">0</span><span class="tok-p">]</span>
+<span class="tok-n">repeated_image</span><span class="tok-p">,</span> <span class="tok-n">repeated_label</span> <span class="tok-o">=</span> <span class="tok-n">val_split</span><span class="tok-p">[</span><span class="tok-mi">0</span><span class="tok-p">]</span>
+<span class="tok-k">assert</span> <span class="tok-n">label</span> <span class="tok-o">==</span> <span class="tok-n">repeated_label</span> <span class="tok-ow">and</span> <span class="tok-n">torch</span><span class="tok-o">.</span><span class="tok-n">equal</span><span class="tok-p">(</span><span class="tok-n">image</span><span class="tok-p">,</span> <span class="tok-n">repeated_image</span><span class="tok-p">)</span>
 
 <span class="tok-k">for</span> <span class="tok-n">split</span> <span class="tok-ow">in</span> <span class="tok-p">(</span><span class="tok-n">train_split</span><span class="tok-p">,</span> <span class="tok-n">val_split</span><span class="tok-p">):</span>
     <span class="tok-n">labels</span> <span class="tok-o">=</span> <span class="tok-n">split</span><span class="tok-o">.</span><span class="tok-n">dataset</span><span class="tok-o">.</span><span class="tok-n">targets</span><span class="tok-p">[</span><span class="tok-n">split</span><span class="tok-o">.</span><span class="tok-n">indices</span><span class="tok-p">]</span>
     <span class="tok-nb">print</span><span class="tok-p">(</span><span class="tok-n">torch</span><span class="tok-o">.</span><span class="tok-n">bincount</span><span class="tok-p">(</span><span class="tok-n">labels</span><span class="tok-p">,</span> <span class="tok-n">minlength</span><span class="tok-o">=</span><span class="tok-mi">10</span><span class="tok-p">)</span><span class="tok-o">.</span><span class="tok-n">tolist</span><span class="tok-p">())</span>
 </code></pre></figure><h3 id="check-the-result">Check the result</h3>
-<p>The two output lists should each have ten entries and total 54,000 and 6,000, respectively. Validation should contain roughly 600 images per class because this example splits randomly by index. For imbalanced data, inspect each class count and check that rare classes have enough examples for evaluation. For a model meant to recognize unseen objects, perform the same check on object or video IDs.</p>
+<p>Run <code>python check_data.py</code>. The two output lists should each have ten entries and total 54,000 and 6,000, respectively. Validation should contain roughly 600 images per class because this example splits randomly by index. If the index assertions fail, check how you sliced the permutation before looking at the transforms. If the pixel range fails, check how the loader converts raw bytes to tensors. For a model meant to recognize unseen objects, perform the overlap check on object or video IDs.</p>
 <p>Alongside counts and shapes, inspect a few images with their class names. Save the dataset's <code>classes</code> list with the scaling configuration so you can reproduce class order when loading the model. The training transform can flip the same image on one read and leave it alone on another. Repeated validation reads should yield identical tensors because they use only <code>ToTensor()</code>. This separation keeps augmentation out of the data you use to select a checkpoint.</p>
                 </div>
             </div>
         </article>
         <nav class="blog-article-nav" aria-label="Article navigation">
+            <a class="blog-neighbor" rel="prev" href="../architectures/">
+                <span>Previous topic: Deep Learning Fundamentals</span>
+                <strong>Choosing Between CNNs, RNNs, Transformers, and Vision Transformers</strong>
+            </a>
             <a class="blog-neighbor" rel="next" href="../build-train-model/">
                 <span>Next article</span>
                 <strong>Building and Training Your First CNN with PyTorch</strong>
@@ -139,19 +174,19 @@
         <div class="footer-content">
             <div class="footer-links">
                 <a href="mailto:binhphan77373@gmail.com" aria-label="Email">
-                    <img src="../../assets/images/communication.png" class="footer-icon" alt="Email"> Email
+                    <img src="../../assets/images/communication.png" class="footer-icon" width="18" height="18" loading="lazy" alt="Email"> Email
                 </a>
                 <a href="https://www.linkedin.com/in/prog1405/" target="_blank" rel="noopener" aria-label="LinkedIn">
-                    <img src="../../assets/images/linkedin.png" class="footer-icon" alt="LinkedIn"> LinkedIn
+                    <img src="../../assets/images/linkedin.png" class="footer-icon" width="18" height="18" loading="lazy" alt="LinkedIn"> LinkedIn
                 </a>
                 <a href="https://github.com/binhphan77373" target="_blank" rel="noopener" aria-label="GitHub">
-                    <img src="../../assets/images/github.png" class="footer-icon" alt="GitHub"> GitHub
+                    <img src="../../assets/images/github.png" class="footer-icon" width="18" height="18" loading="lazy" alt="GitHub"> GitHub
                 </a>
                 <a href="../../assets/pdf/CV_Phan_Binh_2025.pdf" target="_blank" rel="noopener" aria-label="Download CV">
-                    <img src="../../assets/images/cv.png" class="footer-icon" alt="CV"> CV
+                    <img src="../../assets/images/cv.png" class="footer-icon" width="18" height="18" loading="lazy" alt="CV"> CV
                 </a>
                 <a href="https://scholar.google.com/citations?user=cz7kL2oAAAAJ&amp;hl=vi" target="_blank" rel="noopener" aria-label="Google Scholar">
-                    <img src="../../assets/images/scholar.svg" class="footer-icon" alt=""> Google Scholar
+                    <img src="../../assets/images/scholar.svg" class="footer-icon" width="18" height="18" loading="lazy" alt=""> Google Scholar
                 </a>
             </div>
             <p class="footer-credit">Theme inspired by <a href="https://jonbarron.info/" target="_blank" rel="noopener">Jon Barron</a></p>

@@ -20,6 +20,18 @@ A cosine score of 0.8 means two embeddings point in relatively similar direction
 
 For a batch of $B$ image–caption pairs, a dual encoder produces a $B\times B$ score matrix. If each image has exactly one correct caption in the batch, the diagonal contains matching pairs. Cross-entropy over rows and columns rewards retrieving the right text for an image and the right image for text. If several captions describe the same image, treating every off-diagonal pair as negative introduces noise. Check duplicates and define valid pairs before batching. [CLIP's symmetric training objective](https://arxiv.org/abs/2103.00020).
 
+### Give credit to several valid captions
+
+For one image $i$, let $P_i$ be the set of caption indices that count as matches and let $s_{ij}$ be the logit for caption $j$. One objective rewards total softmax probability assigned to the positive set.
+
+$$
+\ell_i=-\log
+\frac{\sum_{j\in P_i}\exp(s_{ij})}
+{\sum_j\exp(s_{ij})}
+$$
+
+With scores $[3,2,0]$ and the first two captions valid, the loss is about 0.036. Using only the first caption as positive gives about 0.349 because the second caption then competes with it. Compute the numerator and denominator in log space as two log-sum-exp terms. Each scored row needs at least one positive. This objective rewards mass on the set, so it can give a low loss even when one valid caption dominates. Check retrieval recall when returning several distinct matches matters. [A positive-set objective in MIL-NCE](https://arxiv.org/abs/1912.06430).
+
 ## Rank candidates by cosine similarity
 
 This example uses synthetic embeddings to illustrate the interface. Replace them with outputs from two encoders aligned to the same space. Their feature dimensions must agree.
@@ -39,6 +51,28 @@ print(similarities.argsort(dim=1, descending=True))
 Sample frames over time, encode each frame, and average the embeddings as a baseline for static scenes. For actions that depend on order, preserve timestamps or positions and use a sequence model. When padding short clips, mask the padded frames during aggregation. Split by source video to keep nearby clips from leaking across training and test.
 
 To evaluate video retrieval, select queries with known relevant videos and calculate the fraction with at least one match in the top five. Track object queries and action queries separately to see how frame sampling affects each group.
+
+### Pool frame embeddings with a padding mask
+
+In a batch of clips, use a Boolean mask alongside the frame embeddings. The mask has one entry per frame. Divide each clip's feature sum by its number of valid frames, then normalize the resulting clip embedding before ranking by cosine similarity.
+
+```python
+import torch
+
+frames = torch.tensor([
+    [[1.0, 2.0], [3.0, 4.0], [100.0, 100.0]],
+    [[0.0, 2.0], [100.0, 100.0], [100.0, 100.0]],
+])
+valid = torch.tensor([[True, True, False], [True, False, False]])
+counts = valid.sum(dim=1, keepdim=True)
+if (counts == 0).any():
+    raise ValueError("Every clip needs at least one valid frame")
+
+pooled = frames.masked_fill(~valid.unsqueeze(-1), 0).sum(dim=1) / counts
+torch.testing.assert_close(pooled, torch.tensor([[2.0, 3.0], [0.0, 2.0]]))
+```
+
+The first clip averages two frames and the second keeps its only valid frame. The large padding values make an unmasked average easy to detect. Try reversing the two valid frames in the first clip. Its average stays the same, which explains why this baseline loses frame order.
 
 ## Choose a metric based on the number of relevant results
 

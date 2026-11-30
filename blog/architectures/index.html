@@ -12,12 +12,21 @@
     <meta property="og:type" content="article">
     <link rel="stylesheet" href="../../assets/css/reset.css">
     <link rel="stylesheet" href="../../assets/css/stylesheet.css?v=c6a2850896c5">
-    <link rel="stylesheet" href="../../assets/css/blog.css?v=d53bae41420e">
+    <link rel="stylesheet" href="../../assets/css/blog.css?v=b71c9acbcb5c">
     <link rel="icon" href="../../assets/images/dut.png">
-    <script src="../../assets/js/blog.js?v=240d65bcf8b8" defer></script>
+    <script src="../../assets/js/blog.js?v=163db3439fa2" defer></script>
     <title>Choosing Between CNNs, RNNs, Transformers, and Vision Transformers | Tech Blog</title>
 </head>
 <body class="body blog-page">
+    <script>
+        // Runs before the first paint so the saved theme and search box never flash in late.
+        document.body.classList.add('blog-js');
+        try {
+            if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+        } catch {
+            // Storage is blocked; keep the light theme.
+        }
+    </script>
     <a href="#blog-content" class="blog-skip">Skip to content</a>
     <header>
         <nav class="navigation" aria-label="Main navigation">
@@ -53,9 +62,14 @@
                                 <li><a href="#practice-selecting-a-baseline">Practice selecting a baseline</a></li>
                                 <li><a href="#match-the-baseline-to-the-data">Match the baseline to the data</a></li>
                                 <li><a href="#predict-tensor-shapes-before-running-the-model">Predict tensor shapes before running the model</a></li>
+                                <li><a href="#estimate-activation-memory-separately-from-weights">Estimate activation memory separately from weights</a></li>
                             </ol>
                         </nav>
                     </details>
+                    <script>
+                        // Collapse on small screens before the first paint to avoid a layout shift.
+                        if (matchMedia('(max-width: 820px)').matches) document.querySelector('.blog-toc details').open = false;
+                    </script>
                 </aside>
                 <div class="blog-reading">
 <p>An architecture determines how different parts of the input exchange information. Adjacent pixels often matter to one another. A word may depend on context from earlier in a sentence. Sensor readings can arrive one step at a time. Each input structure suggests a different baseline.</p>
@@ -69,6 +83,10 @@
 <h2 id="calculate-the-output-shape-of-a-cnn-layer">Calculate the output shape of a CNN layer</h2>
 <p>For dilation 1, the formula below gives the output height for an input of height <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>H</mi></mrow><annotation encoding="application/x-tex">H</annotation></semantics></math>, kernel size <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>K</mi></mrow><annotation encoding="application/x-tex">K</annotation></semantics></math>, padding <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>P</mi></mrow><annotation encoding="application/x-tex">P</annotation></semantics></math> on each side, and stride <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>S</mi></mrow><annotation encoding="application/x-tex">S</annotation></semantics></math>. The same reasoning applies to width. A kernel of 3 with padding 1 and stride 1 preserves a height of 28 pixels. A subsequent 2 × 2 max-pool with stride 2 reduces it to 14.</p>
 <div class="math-block" tabindex="0"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>H</mi><mrow><mrow><mi mathvariant="normal">o</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">t</mi></mrow></mrow></msub><mo>&#x0003D;</mo><mrow><mo stretchy="true" fence="true" form="prefix">&#x0230A;</mo><mfrac><mrow><mi>H</mi><mo>&#x0002B;</mo><mn>2</mn><mi>P</mi><mo>&#x02212;</mo><mi>K</mi></mrow><mrow><mi>S</mi></mrow></mfrac><mo stretchy="true" fence="true" form="postfix">&#x0230B;</mo></mrow><mo>&#x0002B;</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">H_{\mathrm{out}} = \left\lfloor \frac{H+2P-K}{S} \right\rfloor + 1</annotation></semantics></math></div><p>A 3 × 3 convolution with 16 input channels and 32 output channels has <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>32</mn><mo stretchy="false">&#x00028;</mo><mn>16</mn><mo>&#x000B7;</mo><mn>3</mn><mo>&#x000B7;</mo><mn>3</mn><mo>&#x0002B;</mo><mn>1</mn><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mn>4640</mn></mrow><annotation encoding="application/x-tex">32(16\cdot 3\cdot 3+1)=4640</annotation></semantics></math> parameters with a bias and no grouping. Increasing the image resolution leaves the parameter count unchanged while applying the same filters at more positions. <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html">Conv2d output dimensions and weights</a>.</p>
+<h3 id="trace-which-input-pixels-a-feature-can-see">Trace which input pixels a feature can see</h3>
+<p>Output shape tells you how many features are produced. The theoretical receptive field tells you how much of the input could affect one output position. Track the receptive-field size <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>r</mi><mi>&#x02113;</mi></msub></mrow><annotation encoding="application/x-tex">r_\ell</annotation></semantics></math> and the spacing <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>j</mi><mi>&#x02113;</mi></msub></mrow><annotation encoding="application/x-tex">j_\ell</annotation></semantics></math> between neighboring output positions measured in input pixels. Start with <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>r</mi><mn>0</mn></msub><mo>&#x0003D;</mo><msub><mi>j</mi><mn>0</mn></msub><mo>&#x0003D;</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">r_0=j_0=1</annotation></semantics></math>. A layer with kernel <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>K</mi><mi>&#x02113;</mi></msub></mrow><annotation encoding="application/x-tex">K_\ell</annotation></semantics></math>, stride <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>S</mi><mi>&#x02113;</mi></msub></mrow><annotation encoding="application/x-tex">S_\ell</annotation></semantics></math>, and dilation <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>D</mi><mi>&#x02113;</mi></msub></mrow><annotation encoding="application/x-tex">D_\ell</annotation></semantics></math> updates them as follows. <a href="https://distill.pub/2019/computing-receptive-fields/">Computing receptive fields in CNNs</a>.</p>
+<div class="math-block" tabindex="0"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>r</mi><mi>&#x02113;</mi></msub><mo>&#x0003D;</mo><msub><mi>r</mi><mrow><mi>&#x02113;</mi><mo>&#x02212;</mo><mn>1</mn></mrow></msub><mo>&#x0002B;</mo><mo stretchy="false">&#x00028;</mo><msub><mi>K</mi><mi>&#x02113;</mi></msub><mo>&#x02212;</mo><mn>1</mn><mo stretchy="false">&#x00029;</mo><msub><mi>D</mi><mi>&#x02113;</mi></msub><msub><mi>j</mi><mrow><mi>&#x02113;</mi><mo>&#x02212;</mo><mn>1</mn></mrow></msub><mo>&#x0002C;</mo><mspace width="2em" /><msub><mi>j</mi><mi>&#x02113;</mi></msub><mo>&#x0003D;</mo><msub><mi>j</mi><mrow><mi>&#x02113;</mi><mo>&#x02212;</mo><mn>1</mn></mrow></msub><msub><mi>S</mi><mi>&#x02113;</mi></msub></mrow><annotation encoding="application/x-tex">r_\ell=r_{\ell-1}+(K_\ell-1)D_\ell j_{\ell-1},\qquad
+j_\ell=j_{\ell-1} S_\ell</annotation></semantics></math></div><p>For the tutorial CNN's convolution, pool, convolution, and pool, the receptive-field widths are 3, 4, 8, and 10 pixels. The final feature map has positions spaced four input pixels apart. Near the padded border, part of the 10 × 10 field falls outside the real image. The final classifier reads all positions after flattening and can therefore combine evidence across the full image. <a href="../build-train-model/">The tutorial CNN's layer order</a>.</p>
 <h2 id="read-attention-through-its-tensor-dimensions">Read attention through its tensor dimensions</h2>
 <p>Within one attention head, each token has a query and key of length <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow><annotation encoding="application/x-tex">d_k</annotation></semantics></math>. The product <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>Q</mi><msup><mi>K</mi><mo>&#x022A4;</mo></msup></mrow><annotation encoding="application/x-tex">QK^\top</annotation></semantics></math> scores each query against each key. After scaling by <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt></mrow><annotation encoding="application/x-tex">\sqrt{d_k}</annotation></semantics></math>, softmax over the key dimension turns the scores into weights used to aggregate <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>V</mi></mrow><annotation encoding="application/x-tex">V</annotation></semantics></math>. Masks can exclude padding or block future positions in an autoregressive model.</p>
 <div class="math-block" tabindex="0"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mo>Attention</mo><mo stretchy="false">&#x00028;</mo><mi>Q</mi><mo>&#x0002C;</mo><mi>K</mi><mo>&#x0002C;</mo><mi>V</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mo>softmax</mo><mspace width="negativethinmathspace" /><mrow><mo stretchy="true" fence="true" form="prefix">&#x00028;</mo><mfrac><mrow><mi>Q</mi><msup><mi>K</mi><mo>&#x022A4;</mo></msup></mrow><mrow><msqrt><mrow><msub><mi>d</mi><mi>k</mi></msub></mrow></msqrt></mrow></mfrac><mo stretchy="true" fence="true" form="postfix">&#x00029;</mo></mrow><mi>V</mi></mrow><annotation encoding="application/x-tex">\operatorname{Attention}(Q,K,V) = \operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V</annotation></semantics></math></div><p>With 196 image tokens, a head computes 38,416 pairwise scores. With 784 tokens, it computes 614,656, a sixteenfold increase. This count describes full attention before factoring in optimized kernels, batch size, or head count. Consider input resolution alongside parameter count when explaining speed differences between a CNN and a ViT. <a href="https://arxiv.org/abs/1706.03762">The Transformer paper</a>. <a href="https://arxiv.org/abs/2010.11929">The Vision Transformer paper</a>.</p>
@@ -120,6 +138,9 @@
         <span class="tok-nb">print</span><span class="tok-p">(</span><span class="tok-nb">type</span><span class="tok-p">(</span><span class="tok-n">block</span><span class="tok-p">)</span><span class="tok-o">.</span><span class="tok-vm">__name__</span><span class="tok-p">,</span> <span class="tok-nb">tuple</span><span class="tok-p">(</span><span class="tok-n">value</span><span class="tok-o">.</span><span class="tok-n">shape</span><span class="tok-p">))</span>
 </code></pre></figure><h3 id="check-the-result">Check the result</h3>
 <p>After two pooling layers, the shape should be <code>(2, 32, 7, 7)</code>. Flattening gives <code>(2, 1568)</code>. The final layer returns <code>(2, 10)</code>. Try 32 × 32 inputs. The feature map becomes 8 × 8 before flattening and the linear layer reports a size mismatch. You can enforce 28 × 28 at preprocessing or replace the last pooling operation with one that produces a fixed output size and evaluate the model again. Save the chosen input convention with your checkpoint.</p>
+<h2 id="estimate-activation-memory-separately-from-weights">Estimate activation memory separately from weights</h2>
+<p>The same parameter count can serve very different input sizes. A 32-channel feature map at 14 × 14 contains 6,272 values per image. At 28 × 28, it contains 25,088 values even when the convolution's parameters stay the same. At FP32, that is about 25 kB versus 100 kB for that activation alone.</p>
+<p>For full attention on 196 tokens, an explicitly materialized score matrix contains 38,416 entries per head and image, or roughly 150 KiB at FP32. With 784 tokens it contains 614,656 entries, or about 2.34 MiB. These are sizes of one dense intermediate. Actual peak memory also depends on heads, batches, other activations, and the selected kernel. Some attention implementations avoid materializing the entire matrix. Record input resolution and batch size when comparing peak memory. <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html">PyTorch scaled dot-product attention</a>.</p>
                 </div>
             </div>
         </article>
@@ -128,25 +149,29 @@
                 <span>Previous article</span>
                 <strong>Following a Batch Through a Deep Learning Training Loop</strong>
             </a>
+            <a class="blog-neighbor" rel="next" href="../data-preparation/">
+                <span>Next topic: Training and Deployment</span>
+                <strong>Splitting Fashion-MNIST and Checking Your Batches</strong>
+            </a>
         </nav>
     </main>
 <footer class="site-footer">
         <div class="footer-content">
             <div class="footer-links">
                 <a href="mailto:binhphan77373@gmail.com" aria-label="Email">
-                    <img src="../../assets/images/communication.png" class="footer-icon" alt="Email"> Email
+                    <img src="../../assets/images/communication.png" class="footer-icon" width="18" height="18" loading="lazy" alt="Email"> Email
                 </a>
                 <a href="https://www.linkedin.com/in/prog1405/" target="_blank" rel="noopener" aria-label="LinkedIn">
-                    <img src="../../assets/images/linkedin.png" class="footer-icon" alt="LinkedIn"> LinkedIn
+                    <img src="../../assets/images/linkedin.png" class="footer-icon" width="18" height="18" loading="lazy" alt="LinkedIn"> LinkedIn
                 </a>
                 <a href="https://github.com/binhphan77373" target="_blank" rel="noopener" aria-label="GitHub">
-                    <img src="../../assets/images/github.png" class="footer-icon" alt="GitHub"> GitHub
+                    <img src="../../assets/images/github.png" class="footer-icon" width="18" height="18" loading="lazy" alt="GitHub"> GitHub
                 </a>
                 <a href="../../assets/pdf/CV_Phan_Binh_2025.pdf" target="_blank" rel="noopener" aria-label="Download CV">
-                    <img src="../../assets/images/cv.png" class="footer-icon" alt="CV"> CV
+                    <img src="../../assets/images/cv.png" class="footer-icon" width="18" height="18" loading="lazy" alt="CV"> CV
                 </a>
                 <a href="https://scholar.google.com/citations?user=cz7kL2oAAAAJ&amp;hl=vi" target="_blank" rel="noopener" aria-label="Google Scholar">
-                    <img src="../../assets/images/scholar.svg" class="footer-icon" alt=""> Google Scholar
+                    <img src="../../assets/images/scholar.svg" class="footer-icon" width="18" height="18" loading="lazy" alt=""> Google Scholar
                 </a>
             </div>
             <p class="footer-credit">Theme inspired by <a href="https://jonbarron.info/" target="_blank" rel="noopener">Jon Barron</a></p>

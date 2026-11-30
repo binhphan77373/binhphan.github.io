@@ -12,12 +12,21 @@
     <meta property="og:type" content="article">
     <link rel="stylesheet" href="../../assets/css/reset.css">
     <link rel="stylesheet" href="../../assets/css/stylesheet.css?v=c6a2850896c5">
-    <link rel="stylesheet" href="../../assets/css/blog.css?v=d53bae41420e">
+    <link rel="stylesheet" href="../../assets/css/blog.css?v=b71c9acbcb5c">
     <link rel="icon" href="../../assets/images/dut.png">
-    <script src="../../assets/js/blog.js?v=240d65bcf8b8" defer></script>
+    <script src="../../assets/js/blog.js?v=163db3439fa2" defer></script>
     <title>Using a Pretrained ResNet for a Small Image Dataset | Tech Blog</title>
 </head>
 <body class="body blog-page">
+    <script>
+        // Runs before the first paint so the saved theme and search box never flash in late.
+        document.body.classList.add('blog-js');
+        try {
+            if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+        } catch {
+            // Storage is blocked; keep the light theme.
+        }
+    </script>
     <a href="#blog-content" class="blog-skip">Skip to content</a>
     <header>
         <nav class="navigation" aria-label="Main navigation">
@@ -56,6 +65,10 @@
                             </ol>
                         </nav>
                     </details>
+                    <script>
+                        // Collapse on small screens before the first paint to avoid a layout shift.
+                        if (matchMedia('(max-width: 820px)').matches) document.querySelector('.blog-toc details').open = false;
+                    </script>
                 </aside>
                 <div class="blog-reading">
 <p>With only a few hundred labeled images, training an entire network from scratch can lead it to memorize the training set. Transfer learning starts with weights learned from a large dataset and adapts them to a new task. This example uses a pretrained ResNet-18 to classify groups of RGB images you provide. <a href="https://docs.pytorch.org/tutorials/beginner/transfer_learning_tutorial.html">PyTorch transfer learning tutorial</a>.</p>
@@ -91,6 +104,19 @@
 <p>Training only the head is a quick way to see whether pretrained features separate the new classes. Inspect both training and validation performance. If both are low, the features may miss task-specific information or preprocessing may have removed important detail. If training scores are high and validation scores are low, check the split, diversity, and labels before unfreezing more blocks. To try fine-tuning, start with learning rates such as <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msup><mn>10</mn><mrow><mo>&#x02212;</mo><mn>4</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math> for <code>layer4</code> and <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msup><mn>10</mn><mrow><mo>&#x02212;</mo><mn>3</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-3}</annotation></semantics></math> for the head, then compare on the same validation set. Balance the results against compute costs when deciding how much to unfreeze, especially with little data.</p>
 <h2 id="decide-when-to-unfreeze-more-layers">Decide when to unfreeze more layers</h2>
 <p>Train the head for a few epochs and evaluate on validation. If your images differ significantly from ImageNet, try fine-tuning <code>layer4</code> at a lower learning rate than the head. Include the newly unfrozen parameters in the optimizer and decide whether to update BatchNorm statistics, especially with small batches. Compare head-only training, partial fine-tuning, and training from scratch on the same split. If you add training augmentation, preserve the pretrained normalization and keep validation transforms consistent across runs.</p>
+<h3 id="give-the-backbone-and-head-separate-learning-rates">Give the backbone and head separate learning rates</h3>
+<p>After head-only training, unfreeze the last residual stage and create the optimizer for the next stage. Replace the earlier optimizer with this one before rerunning the training loop. The lower learning rate lets the pretrained stage adapt more gradually than the new head. <a href="https://docs.pytorch.org/docs/stable/optim.html">PyTorch optimizer parameter groups</a>.</p>
+<figure class="blog-code"><figcaption>python <button class="blog-copy" type="button" hidden>Copy</button></figcaption><pre tabindex="0"><code class="language-python"><span class="tok-n">model</span><span class="tok-o">.</span><span class="tok-n">layer4</span><span class="tok-o">.</span><span class="tok-n">requires_grad_</span><span class="tok-p">(</span><span class="tok-kc">True</span><span class="tok-p">)</span>
+<span class="tok-n">model</span><span class="tok-o">.</span><span class="tok-n">train</span><span class="tok-p">()</span>
+<span class="tok-k">for</span> <span class="tok-n">layer</span> <span class="tok-ow">in</span> <span class="tok-n">model</span><span class="tok-o">.</span><span class="tok-n">modules</span><span class="tok-p">():</span>
+    <span class="tok-k">if</span> <span class="tok-nb">isinstance</span><span class="tok-p">(</span><span class="tok-n">layer</span><span class="tok-p">,</span> <span class="tok-n">nn</span><span class="tok-o">.</span><span class="tok-n">BatchNorm2d</span><span class="tok-p">):</span>
+        <span class="tok-n">layer</span><span class="tok-o">.</span><span class="tok-n">eval</span><span class="tok-p">()</span>
+
+<span class="tok-n">optimizer</span> <span class="tok-o">=</span> <span class="tok-n">torch</span><span class="tok-o">.</span><span class="tok-n">optim</span><span class="tok-o">.</span><span class="tok-n">AdamW</span><span class="tok-p">([</span>
+    <span class="tok-p">{</span><span class="tok-s2">&quot;params&quot;</span><span class="tok-p">:</span> <span class="tok-n">model</span><span class="tok-o">.</span><span class="tok-n">layer4</span><span class="tok-o">.</span><span class="tok-n">parameters</span><span class="tok-p">(),</span> <span class="tok-s2">&quot;lr&quot;</span><span class="tok-p">:</span> <span class="tok-mf">1e-4</span><span class="tok-p">},</span>
+    <span class="tok-p">{</span><span class="tok-s2">&quot;params&quot;</span><span class="tok-p">:</span> <span class="tok-n">model</span><span class="tok-o">.</span><span class="tok-n">fc</span><span class="tok-o">.</span><span class="tok-n">parameters</span><span class="tok-p">(),</span> <span class="tok-s2">&quot;lr&quot;</span><span class="tok-p">:</span> <span class="tok-mf">1e-3</span><span class="tok-p">},</span>
+<span class="tok-p">])</span>
+</code></pre></figure><p>The earlier optimizer was constructed with <code>model.fc.parameters()</code>, so unfreezing <code>layer4</code> alone would leave those parameters outside the update. This version keeps the default ResNet BatchNorm running statistics fixed while allowing trainable scale and bias in <code>layer4</code> to update. After each validation pass, restore training mode and put BatchNorm back in evaluation mode before the next epoch. <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.BatchNorm2d.html">PyTorch BatchNorm2d behavior</a>.</p>
 <h2 id="compare-three-levels-of-adaptation">Compare three levels of adaptation</h2>
 <div class="blog-table" tabindex="0"><table>
 <thead>
@@ -120,25 +146,35 @@
 </table></div>
 <p>Split data in line with how the model will be used. For example, keep all photos of a product in one split. When classes contain few images, track validation support and variation across seeds or group-based splits. When unfreezing layers, compare frozen and updated BatchNorm statistics under the same data split, preprocessing, and evaluation budget. <a href="https://arxiv.org/abs/1411.1792">Research on the transferability of learned features</a>.</p>
 <h2 id="verify-labels-and-validation-accuracy">Verify labels and validation accuracy</h2>
-<p>Append the following to the head-only example after the training loop. Create <code>images/val/&lt;class-name&gt;/</code> directories matching the training classes. Use deterministic validation transforms and check the class mapping before evaluation.</p>
-<figure class="blog-code"><figcaption>python <button class="blog-copy" type="button" hidden>Copy</button></figcaption><pre tabindex="0"><code class="language-python"><span class="tok-n">validation</span> <span class="tok-o">=</span> <span class="tok-n">ImageFolder</span><span class="tok-p">(</span><span class="tok-s2">&quot;images/val&quot;</span><span class="tok-p">,</span> <span class="tok-n">transform</span><span class="tok-o">=</span><span class="tok-n">weights</span><span class="tok-o">.</span><span class="tok-n">transforms</span><span class="tok-p">())</span>
+<p>Install <code>scikit-learn</code> with pip and append the following to the head-only example after the training loop. Create <code>images/val/&lt;class-name&gt;/</code> directories matching the training classes. Use deterministic validation transforms and check the class mapping before evaluation.</p>
+<figure class="blog-code"><figcaption>python <button class="blog-copy" type="button" hidden>Copy</button></figcaption><pre tabindex="0"><code class="language-python"><span class="tok-kn">from</span><span class="tok-w"> </span><span class="tok-nn">sklearn.metrics</span><span class="tok-w"> </span><span class="tok-kn">import</span> <span class="tok-n">accuracy_score</span><span class="tok-p">,</span> <span class="tok-n">f1_score</span>
+
+<span class="tok-n">validation</span> <span class="tok-o">=</span> <span class="tok-n">ImageFolder</span><span class="tok-p">(</span><span class="tok-s2">&quot;images/val&quot;</span><span class="tok-p">,</span> <span class="tok-n">transform</span><span class="tok-o">=</span><span class="tok-n">weights</span><span class="tok-o">.</span><span class="tok-n">transforms</span><span class="tok-p">())</span>
 <span class="tok-k">if</span> <span class="tok-n">validation</span><span class="tok-o">.</span><span class="tok-n">class_to_idx</span> <span class="tok-o">!=</span> <span class="tok-n">dataset</span><span class="tok-o">.</span><span class="tok-n">class_to_idx</span><span class="tok-p">:</span>
     <span class="tok-k">raise</span> <span class="tok-ne">ValueError</span><span class="tok-p">(</span><span class="tok-s2">&quot;Training and validation use different class mappings&quot;</span><span class="tok-p">)</span>
 
 <span class="tok-n">model</span><span class="tok-o">.</span><span class="tok-n">eval</span><span class="tok-p">()</span>
-<span class="tok-n">correct</span> <span class="tok-o">=</span> <span class="tok-mi">0</span>
+<span class="tok-n">targets</span><span class="tok-p">,</span> <span class="tok-n">predictions</span> <span class="tok-o">=</span> <span class="tok-p">[],</span> <span class="tok-p">[]</span>
 <span class="tok-k">with</span> <span class="tok-n">torch</span><span class="tok-o">.</span><span class="tok-n">inference_mode</span><span class="tok-p">():</span>
     <span class="tok-k">for</span> <span class="tok-n">images</span><span class="tok-p">,</span> <span class="tok-n">labels</span> <span class="tok-ow">in</span> <span class="tok-n">DataLoader</span><span class="tok-p">(</span><span class="tok-n">validation</span><span class="tok-p">,</span> <span class="tok-n">batch_size</span><span class="tok-o">=</span><span class="tok-mi">16</span><span class="tok-p">):</span>
-        <span class="tok-n">predictions</span> <span class="tok-o">=</span> <span class="tok-n">model</span><span class="tok-p">(</span><span class="tok-n">images</span><span class="tok-p">)</span><span class="tok-o">.</span><span class="tok-n">argmax</span><span class="tok-p">(</span><span class="tok-n">dim</span><span class="tok-o">=</span><span class="tok-mi">1</span><span class="tok-p">)</span>
-        <span class="tok-n">correct</span> <span class="tok-o">+=</span> <span class="tok-nb">int</span><span class="tok-p">((</span><span class="tok-n">predictions</span> <span class="tok-o">==</span> <span class="tok-n">labels</span><span class="tok-p">)</span><span class="tok-o">.</span><span class="tok-n">sum</span><span class="tok-p">())</span>
+        <span class="tok-n">targets</span><span class="tok-o">.</span><span class="tok-n">extend</span><span class="tok-p">(</span><span class="tok-n">labels</span><span class="tok-o">.</span><span class="tok-n">tolist</span><span class="tok-p">())</span>
+        <span class="tok-n">predictions</span><span class="tok-o">.</span><span class="tok-n">extend</span><span class="tok-p">(</span><span class="tok-n">model</span><span class="tok-p">(</span><span class="tok-n">images</span><span class="tok-p">)</span><span class="tok-o">.</span><span class="tok-n">argmax</span><span class="tok-p">(</span><span class="tok-n">dim</span><span class="tok-o">=</span><span class="tok-mi">1</span><span class="tok-p">)</span><span class="tok-o">.</span><span class="tok-n">tolist</span><span class="tok-p">())</span>
 
-<span class="tok-nb">print</span><span class="tok-p">(</span><span class="tok-s2">&quot;Validation accuracy:&quot;</span><span class="tok-p">,</span> <span class="tok-n">correct</span> <span class="tok-o">/</span> <span class="tok-nb">len</span><span class="tok-p">(</span><span class="tok-n">validation</span><span class="tok-p">))</span>
+<span class="tok-n">class_ids</span> <span class="tok-o">=</span> <span class="tok-nb">list</span><span class="tok-p">(</span><span class="tok-nb">range</span><span class="tok-p">(</span><span class="tok-nb">len</span><span class="tok-p">(</span><span class="tok-n">validation</span><span class="tok-o">.</span><span class="tok-n">classes</span><span class="tok-p">)))</span>
+<span class="tok-nb">print</span><span class="tok-p">(</span><span class="tok-s2">&quot;Validation accuracy:&quot;</span><span class="tok-p">,</span> <span class="tok-n">accuracy_score</span><span class="tok-p">(</span><span class="tok-n">targets</span><span class="tok-p">,</span> <span class="tok-n">predictions</span><span class="tok-p">))</span>
+<span class="tok-nb">print</span><span class="tok-p">(</span><span class="tok-s2">&quot;Validation macro-F1:&quot;</span><span class="tok-p">,</span> <span class="tok-n">f1_score</span><span class="tok-p">(</span>
+    <span class="tok-n">targets</span><span class="tok-p">,</span> <span class="tok-n">predictions</span><span class="tok-p">,</span> <span class="tok-n">labels</span><span class="tok-o">=</span><span class="tok-n">class_ids</span><span class="tok-p">,</span> <span class="tok-n">average</span><span class="tok-o">=</span><span class="tok-s2">&quot;macro&quot;</span><span class="tok-p">,</span> <span class="tok-n">zero_division</span><span class="tok-o">=</span><span class="tok-mi">0</span><span class="tok-p">,</span>
+<span class="tok-p">))</span>
 </code></pre></figure><h3 id="check-the-result">Check the result</h3>
-<p>The reported accuracy falls between 0 and 1. Train the head for a few more epochs and record accuracy and macro-F1 before fine-tuning. For small validation classes, inspect their individual F1 scores because overall accuracy can hide errors. Try renaming a class directory in a copy of the validation set and confirm the class-mapping check catches the mismatch. <a href="../evaluation-metrics/">Classifier evaluation</a>.</p>
+<p>Keep both scores as the head-only baseline before fine-tuning. If a class has five validation images, one extra correct prediction changes its recall by 20 percentage points. Report support with its scores and compare models on the same clips or product groups. Try renaming a class directory in a copy of the validation set and confirm the class-mapping check catches the mismatch. <a href="../evaluation-metrics/">Classifier evaluation</a>.</p>
                 </div>
             </div>
         </article>
         <nav class="blog-article-nav" aria-label="Article navigation">
+            <a class="blog-neighbor" rel="prev" href="../weight-sharing/">
+                <span>Previous topic: Model Optimization</span>
+                <strong>Sharing Weights in CNNs and Language Models</strong>
+            </a>
             <a class="blog-neighbor" rel="next" href="../multimodal/">
                 <span>Next article</span>
                 <strong>Combining Text, Images, and Video with Multimodal Deep Learning</strong>
@@ -149,19 +185,19 @@
         <div class="footer-content">
             <div class="footer-links">
                 <a href="mailto:binhphan77373@gmail.com" aria-label="Email">
-                    <img src="../../assets/images/communication.png" class="footer-icon" alt="Email"> Email
+                    <img src="../../assets/images/communication.png" class="footer-icon" width="18" height="18" loading="lazy" alt="Email"> Email
                 </a>
                 <a href="https://www.linkedin.com/in/prog1405/" target="_blank" rel="noopener" aria-label="LinkedIn">
-                    <img src="../../assets/images/linkedin.png" class="footer-icon" alt="LinkedIn"> LinkedIn
+                    <img src="../../assets/images/linkedin.png" class="footer-icon" width="18" height="18" loading="lazy" alt="LinkedIn"> LinkedIn
                 </a>
                 <a href="https://github.com/binhphan77373" target="_blank" rel="noopener" aria-label="GitHub">
-                    <img src="../../assets/images/github.png" class="footer-icon" alt="GitHub"> GitHub
+                    <img src="../../assets/images/github.png" class="footer-icon" width="18" height="18" loading="lazy" alt="GitHub"> GitHub
                 </a>
                 <a href="../../assets/pdf/CV_Phan_Binh_2025.pdf" target="_blank" rel="noopener" aria-label="Download CV">
-                    <img src="../../assets/images/cv.png" class="footer-icon" alt="CV"> CV
+                    <img src="../../assets/images/cv.png" class="footer-icon" width="18" height="18" loading="lazy" alt="CV"> CV
                 </a>
                 <a href="https://scholar.google.com/citations?user=cz7kL2oAAAAJ&amp;hl=vi" target="_blank" rel="noopener" aria-label="Google Scholar">
-                    <img src="../../assets/images/scholar.svg" class="footer-icon" alt=""> Google Scholar
+                    <img src="../../assets/images/scholar.svg" class="footer-icon" width="18" height="18" loading="lazy" alt=""> Google Scholar
                 </a>
             </div>
             <p class="footer-credit">Theme inspired by <a href="https://jonbarron.info/" target="_blank" rel="noopener">Jon Barron</a></p>

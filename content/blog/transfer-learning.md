@@ -46,6 +46,25 @@ Training only the head is a quick way to see whether pretrained features separat
 
 Train the head for a few epochs and evaluate on validation. If your images differ significantly from ImageNet, try fine-tuning `layer4` at a lower learning rate than the head. Include the newly unfrozen parameters in the optimizer and decide whether to update BatchNorm statistics, especially with small batches. Compare head-only training, partial fine-tuning, and training from scratch on the same split. If you add training augmentation, preserve the pretrained normalization and keep validation transforms consistent across runs.
 
+### Give the backbone and head separate learning rates
+
+After head-only training, unfreeze the last residual stage and create the optimizer for the next stage. Replace the earlier optimizer with this one before rerunning the training loop. The lower learning rate lets the pretrained stage adapt more gradually than the new head. [PyTorch optimizer parameter groups](https://docs.pytorch.org/docs/stable/optim.html).
+
+```python
+model.layer4.requires_grad_(True)
+model.train()
+for layer in model.modules():
+    if isinstance(layer, nn.BatchNorm2d):
+        layer.eval()
+
+optimizer = torch.optim.AdamW([
+    {"params": model.layer4.parameters(), "lr": 1e-4},
+    {"params": model.fc.parameters(), "lr": 1e-3},
+])
+```
+
+The earlier optimizer was constructed with `model.fc.parameters()`, so unfreezing `layer4` alone would leave those parameters outside the update. This version keeps the default ResNet BatchNorm running statistics fixed while allowing trainable scale and bias in `layer4` to update. After each validation pass, restore training mode and put BatchNorm back in evaluation mode before the next epoch. [PyTorch BatchNorm2d behavior](https://docs.pytorch.org/docs/stable/generated/torch.nn.BatchNorm2d.html).
+
 ## Compare three levels of adaptation
 
 | Setup | Parameters updated | What to measure |
@@ -58,23 +77,29 @@ Split data in line with how the model will be used. For example, keep all photos
 
 ## Verify labels and validation accuracy
 
-Append the following to the head-only example after the training loop. Create `images/val/<class-name>/` directories matching the training classes. Use deterministic validation transforms and check the class mapping before evaluation.
+Install `scikit-learn` with pip and append the following to the head-only example after the training loop. Create `images/val/<class-name>/` directories matching the training classes. Use deterministic validation transforms and check the class mapping before evaluation.
 
 ```python
+from sklearn.metrics import accuracy_score, f1_score
+
 validation = ImageFolder("images/val", transform=weights.transforms())
 if validation.class_to_idx != dataset.class_to_idx:
     raise ValueError("Training and validation use different class mappings")
 
 model.eval()
-correct = 0
+targets, predictions = [], []
 with torch.inference_mode():
     for images, labels in DataLoader(validation, batch_size=16):
-        predictions = model(images).argmax(dim=1)
-        correct += int((predictions == labels).sum())
+        targets.extend(labels.tolist())
+        predictions.extend(model(images).argmax(dim=1).tolist())
 
-print("Validation accuracy:", correct / len(validation))
+class_ids = list(range(len(validation.classes)))
+print("Validation accuracy:", accuracy_score(targets, predictions))
+print("Validation macro-F1:", f1_score(
+    targets, predictions, labels=class_ids, average="macro", zero_division=0,
+))
 ```
 
 ### Check the result
 
-The reported accuracy falls between 0 and 1. Train the head for a few more epochs and record accuracy and macro-F1 before fine-tuning. For small validation classes, inspect their individual F1 scores because overall accuracy can hide errors. Try renaming a class directory in a copy of the validation set and confirm the class-mapping check catches the mismatch. [Classifier evaluation](../evaluation-metrics/).
+Keep both scores as the head-only baseline before fine-tuning. If a class has five validation images, one extra correct prediction changes its recall by 20 percentage points. Report support with its scores and compare models on the same clips or product groups. Try renaming a class directory in a copy of the validation set and confirm the class-mapping check catches the mismatch. [Classifier evaluation](../evaluation-metrics/).

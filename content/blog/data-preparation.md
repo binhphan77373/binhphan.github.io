@@ -20,6 +20,17 @@ $$
 
 Choose augmentations that preserve the label. Flipping a shoe image horizontally leaves the class intact, while flipping text can alter what the model needs to recognize. For detection or segmentation, transform bounding boxes or masks together with the image. Save the index lists or split version when the dataset can change. The example seed reproduces the index order for the same source dataset, but training results can still vary across devices and software versions. [PyTorch reproducibility notes](https://docs.pytorch.org/docs/stable/notes/randomness.html).
 
+### Estimate channel statistics across pixels
+
+To fit one mean and standard deviation per channel, use the training split with the deterministic resize and scaling that precede standardization. For one channel, let $N$ count all resulting training pixels in that channel. The population statistics are
+
+$$
+\mu=\frac{1}{N}\sum_{i=1}^{N}x_i,\qquad
+\sigma^2=\frac{1}{N}\sum_{i=1}^{N}(x_i-\mu)^2
+$$
+
+Two equal-sized images with constant values 0.2 and 0.8 each have standard deviation zero. Across both, the mean is 0.5 and the standard deviation is 0.3 because pixel values differ between images. Averaging per-image standard deviations misses that variation. When computing statistics in batches, weight by pixel count and combine the moments across batches. Handle a constant channel explicitly because dividing by its standard deviation is undefined. [PyTorch channel-wise normalization](https://docs.pytorch.org/vision/stable/generated/torchvision.transforms.Normalize.html).
+
 ## Create `data.py`
 
 Install `torch` and `torchvision` using the [PyTorch installation guide](https://pytorch.org/get-started/locally/). Load the original training set twice so random horizontal flips apply only to the training subset. `ToTensor` converts grayscale `uint8` images to `float32` tensors in [0, 1]. Use the same convention in the training and deployment articles.
@@ -81,7 +92,21 @@ train_split, val_split = train.dataset, validation.dataset
 assert len(train_split) == 54_000
 assert len(val_split) == 6_000
 assert len(test.dataset) == 10_000
-assert set(train_split.indices).isdisjoint(val_split.indices)
+train_indices, val_indices = set(train_split.indices), set(val_split.indices)
+assert len(train_indices) == len(train_split)
+assert len(val_indices) == len(val_split)
+assert train_indices.isdisjoint(val_indices)
+assert train_indices | val_indices == set(range(len(train_split.dataset)))
+
+images, labels = next(iter(validation))
+assert images.shape == (128, 1, 28, 28) and images.dtype == torch.float32
+assert labels.shape == (128,) and labels.dtype == torch.int64
+assert images.min().item() >= 0 and images.max().item() <= 1
+assert labels.min().item() >= 0 and labels.max().item() < 10
+
+image, label = val_split[0]
+repeated_image, repeated_label = val_split[0]
+assert label == repeated_label and torch.equal(image, repeated_image)
 
 for split in (train_split, val_split):
     labels = split.dataset.targets[split.indices]
@@ -90,6 +115,6 @@ for split in (train_split, val_split):
 
 ### Check the result
 
-The two output lists should each have ten entries and total 54,000 and 6,000, respectively. Validation should contain roughly 600 images per class because this example splits randomly by index. For imbalanced data, inspect each class count and check that rare classes have enough examples for evaluation. For a model meant to recognize unseen objects, perform the same check on object or video IDs.
+Run `python check_data.py`. The two output lists should each have ten entries and total 54,000 and 6,000, respectively. Validation should contain roughly 600 images per class because this example splits randomly by index. If the index assertions fail, check how you sliced the permutation before looking at the transforms. If the pixel range fails, check how the loader converts raw bytes to tensors. For a model meant to recognize unseen objects, perform the overlap check on object or video IDs.
 
 Alongside counts and shapes, inspect a few images with their class names. Save the dataset's `classes` list with the scaling configuration so you can reproduce class order when loading the model. The training transform can flip the same image on one read and leave it alone on another. Repeated validation reads should yield identical tensors because they use only `ToTensor()`. This separation keeps augmentation out of the data you use to select a checkpoint.

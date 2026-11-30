@@ -29,8 +29,8 @@ MARKDOWN = MarkdownIt("commonmark", {"html": False}).enable("table")
 MARKDOWN.use(dollarmath_plugin, allow_labels=False)
 CODE_FORMATTER = HtmlFormatter(nowrap=True, classprefix="tok-")
 INDEX_DESCRIPTION = (
-    "Practical articles on computer vision and deep learning, from image processing "
-    "to training, optimizing, and deploying models."
+    "Articles on computer vision, deep learning, and embedded systems, "
+    "from image processing and model training to on-device inference."
 )
 
 
@@ -150,23 +150,28 @@ def render_page(title, description, base, content, og_type):
 
 def article_neighbors(posts, index):
     links = []
-    for nearby, label, relation in (
-        (index - 1, "Previous article", "prev"), (index + 1, "Next article", "next"),
-    ):
+    group = posts[index]["group"]
+    for nearby, direction, relation in ((index - 1, "Previous", "prev"), (index + 1, "Next", "next")):
         if 0 <= nearby < len(posts):
             post = posts[nearby]
+            # Continue into the adjacent topic instead of ending each topic in a dead end.
+            label = (
+                f"{direction} article" if post["group"] is group
+                else f"{direction} topic: {post['group']['title']}"
+            )
             links.append(
                 f'            <a class="blog-neighbor" rel="{relation}" href="{post_url(post, "../")}">\n'
-                f'                <span>{label}</span>\n'
+                f'                <span>{escape(label)}</span>\n'
                 f'                <strong>{escape(post["title"])}</strong>\n'
                 "            </a>"
             )
     return "\n".join(links)
 
 
-def article_pages(group):
-    posts = group["posts"]
+def article_pages(groups):
+    posts = [{**post, "group": group} for group in groups for post in group["posts"]]
     for index, post in enumerate(posts):
+        group = post["group"]
         body, toc = render_article(post["markdown"])
         content = template(
             "article", group_id=group["id"], group_title=escape(group["title"]),
@@ -185,6 +190,7 @@ def library_group(group):
         f'aria-labelledby="post-{post["slug"]}-title" aria-describedby="post-{post["slug"]}-summary">\n'
         f'                                <strong id="post-{post["slug"]}-title">{escape(post["title"])}</strong>\n'
         f'                                <p id="post-{post["slug"]}-summary">{escape(post["description"])}</p>\n'
+        '                                <span class="blog-post-arrow" aria-hidden="true"></span>\n'
         "                            </a></li>"
         for post in group["posts"]
     ]
@@ -209,7 +215,6 @@ def index_page(groups):
     content = template(
         "index", group_links=links,
         groups="\n".join(map(library_group, groups)),
-        roadmap=(CONTENT / "roadmap.html").read_text(encoding="utf-8").rstrip(),
     ).rstrip()
     return render_page("Tech Blog — Phan Binh", INDEX_DESCRIPTION, "..", content, "website")
 
@@ -219,7 +224,7 @@ def main():
     pages = {}
     for group in groups:
         group["posts"] = [read_post(post) for post in group["posts"]]
-        pages.update(article_pages(group))
+    pages.update(article_pages(groups))
     pages[OUTPUT / "index.html"] = index_page(groups)
     for file, page in pages.items():
         file.parent.mkdir(parents=True, exist_ok=True)

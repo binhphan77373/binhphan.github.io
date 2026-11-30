@@ -16,6 +16,17 @@ $$
 
 Validation loss determines which checkpoint to keep. Two epochs can have the same accuracy even when one makes some incorrect predictions with much higher confidence. Cross-entropy reflects that change. To **resume training** from a particular epoch, save the optimizer state and epoch number along with weights. This example saves only what you need to restore the model for evaluation or inference. [Saving and loading PyTorch checkpoints](https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html).
 
+### Use the loss's denominator when aggregating batches
+
+The sample-count formula above assumes unweighted cross-entropy with one class index per sample. With class weights and no label smoothing, the sample loss is weighted by the target class and the mean is divided by the sum of those weights. If you also set `ignore_index`, exclude ignored targets from both sums. For unweighted loss $\ell_i=-\log p_{i,y_i}$ and nonnegative target class weight $w_{y_i}$, the epoch loss is
+
+$$
+\mathcal{L}_{\mathrm{weighted}}
+=\frac{\sum_{i\in V}w_{y_i}\ell_i}{\sum_{i\in V}w_{y_i}}
+$$
+
+Here $V$ is the set of valid targets. If two valid samples have losses 0.2 and 0.9 with weights 1 and 3, their weighted mean is 0.725. Accumulate the weighted numerator and weight sum across batches to reproduce that result even when the samples land in separate batches. A batch with zero total valid weight contributes zero to both sums. Compute the final mean only when the total weight is positive. [PyTorch class-index cross-entropy reduction](https://docs.pytorch.org/docs/stable/generated/torch.nn.CrossEntropyLoss.html).
+
 ## Save a checkpoint when validation loss improves
 
 Training computes gradients and updates the weights. For evaluation, `eval()` changes behavior in layers such as dropout and batch normalization, while `inference_mode()` turns off gradient tracking. Saving only when validation loss improves lets you restore the chosen weights later. [PyTorch training guide](https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html).
@@ -80,11 +91,19 @@ if __name__ == "__main__":
     main()
 ```
 
-Run `python train.py`. Compare training and validation loss in the logs. If loss barely changes from the start, inspect labels and pixel values and test whether the model can learn a small batch. After choosing the checkpoint, use the original test split in the [evaluation tutorial](../evaluation-metrics/).
+Run `python train.py`. One CPU run produced these logs.
+
+```text
+Epoch 1 | train=0.6850 | val=0.4658
+Epoch 2 | train=0.4196 | val=0.4220
+Epoch 3 | train=0.3703 | val=0.3692
+```
+
+The script wrote `fashion-cnn.pt` to the working directory at each improvement, so this run kept epoch 3. The exact losses can vary with the device and library versions. Check which epoch you saved before comparing runs. If both losses stay near the initial value, run the fixed-batch check below. If training loss falls but validation loss rises, check for overfitting and verify that both splits map each label to the same class. Evaluate the selected checkpoint on the original test split in the [evaluation tutorial](../evaluation-metrics/).
 
 ## Try fitting one fixed batch
 
-Before running three epochs, take a small batch and verify that the path from data to optimizer works. If loss fails to fall on a handful of repeated samples, inspect the labels, final activation, gradients, and learning rate. Keep the batch fixed and omit validation for this diagnostic.
+Before running three epochs, save the following as `check_batch.py` beside `train.py` and run `python check_batch.py`. It verifies the path from data to optimizer using a fixed batch. If loss fails to fall on a handful of repeated samples, inspect the labels, final activation, gradients, and learning rate.
 
 ```python
 import torch
@@ -115,4 +134,4 @@ for step in range(81):
 
 Initial loss is often near 2.3 because the model has yet to learn to distinguish ten classes. Uniform class probabilities give a loss of exactly $\log(10)$. Over repeated steps, loss on the fixed batch should drop and accuracy should rise. The values depend on the data and random initialization. Fitting a batch only demonstrates that the model can learn those particular images. The independent validation split helps you choose a checkpoint that applies to new images.
 
-Back in the main loop, record training loss, validation loss, and the saved epoch. If validation loss drops from 0.47 to 0.42 and then rises to 0.45, keep the second epoch under this rule. To resume training, also store the optimizer state, epoch number, seed, and data configuration. The example's `fashion-cnn.pt` contains weights for [evaluation](../evaluation-metrics/) and [ONNX export](../deploy-model/).
+If loss becomes nonfinite during this check, inspect the input range and logits at step 0. Finite inputs and logits followed by a nonfinite loss after the first update point to the update for further investigation. The [gradient checks](../basics/#locate-the-first-failing-training-step) show where to inspect that step.
